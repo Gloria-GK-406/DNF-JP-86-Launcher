@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Launcher/Dfo.Launcher/Dfo.Launcher.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Tests/Dfo.Launcher.Tests.csproj" />
+</Solution>

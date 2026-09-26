@@ -25,10 +25,10 @@
 
 ## 2. 从仓库发布
 
-在仓库根目录执行：
+以下命令在登录器仓库根目录执行；服务器发布显式指向相邻的独立服务端仓库：
 
 ```powershell
-dotnet publish Server/src/Dfo.Server.Host/Dfo.Server.Host.csproj `
+dotnet publish ../DNF-JP-86-Server/Server/src/Dfo.Server.Host/Dfo.Server.Host.csproj `
   -c Release --self-contained false -o artifacts/launcher-auth/host
 
 dotnet publish Launcher/Dfo.Launcher/Dfo.Launcher.csproj `
