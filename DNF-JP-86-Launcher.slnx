@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="Launcher/Dfo.Launcher/Dfo.Launcher.csproj" />
   <Project Path="Launcher/Dfo.Launcher.Tests/Dfo.Launcher.Tests.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Contracts/Dfo.Launcher.Contracts.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Updates.Tests/Dfo.Launcher.Updates.Tests.csproj" />
 </Solution>
