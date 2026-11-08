@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Dfo.ReleaseTool;
+namespace Dfo.Launcher.Contracts.Manifests;
 
 /// <summary>
 /// <c>protect</c> 路径模式的匹配，对以 <c>/</c> 分隔的相对路径做忽略大小写的匹配：
@@ -13,6 +13,7 @@ namespace Dfo.ReleaseTool;
 /// </list>
 /// 不含 <c>/</c> 的模式按任意层级匹配是有意取宽：发布侧排除得多，启动器侧按同一份 protect
 /// 校验版本文件时就不会因为匹配更宽而拒绝整份版本文件。
+/// 发布工具、网关与启动器共用这一份实现；模式非法时构造函数抛 <see cref="ArgumentException"/>。
 /// </summary>
 public sealed class ProtectMatcher
 {
@@ -61,7 +62,7 @@ public sealed class ProtectMatcher
             || pattern.StartsWith('/')
             || pattern.Split('/').Any(segment => segment is "" or "." or ".."))
         {
-            throw new UsageException(
+            throw new ArgumentException(
                 $"protect 模式“{pattern}”非法：必须是以 / 分隔的相对路径，不能含 \\、空段、. 或 ..。");
         }
     }

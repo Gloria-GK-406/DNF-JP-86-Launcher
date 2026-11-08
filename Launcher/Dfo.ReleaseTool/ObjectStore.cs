@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Dfo.Launcher.Contracts.Manifests;
 using ZstdSharp;
 
 namespace Dfo.ReleaseTool;
@@ -37,8 +38,9 @@ public sealed class ObjectStore
     public static bool IsWorthCompressing(long size, long compressedSize) =>
         size > 0 && compressedSize * 100 <= size * 95;
 
+    /// <summary>对象的本地路径：<c>objects/</c> + <see cref="ContentManifest.GetObjectKey"/>，与版本文件中的下载地址一一对应。</summary>
     public string GetObjectPath(string sha256) =>
-        Path.Combine(this.objectsRoot, sha256[..2], sha256);
+        Path.Combine(this.objectsRoot, ContentManifest.GetObjectKey(sha256).Replace('/', Path.DirectorySeparatorChar));
 
     /// <summary>保证 <paramref name="sha256"/> 对应的对象存在，返回其存放形式。</summary>
     public StoredObject Store(string sourcePath, string sha256, long size)

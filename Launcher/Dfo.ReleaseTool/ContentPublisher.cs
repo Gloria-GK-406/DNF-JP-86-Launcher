@@ -63,7 +63,7 @@ public sealed class ContentPublisher
         ArgumentNullException.ThrowIfNull(options);
         var version = ReleaseOutput.ParseVersion(options.Version);
         var objectBase = ReleaseOutput.ParseBaseUrl(options.ObjectBase, "object-base") + "/";
-        var protect = new ProtectMatcher(
+        var protect = CreateProtectMatcher(
             options.Protect is { Count: > 0 } patterns ? patterns : ProtectMatcher.DefaultPatterns);
         var signer = ReleaseOutput.LoadSigner(options.KeyPath);
         PathGuard.EnsureOutputOutsideSource(options.Source, options.Output);
@@ -161,6 +161,19 @@ public sealed class ContentPublisher
             .Order(StringComparer.Ordinal)
             .ToList();
         return new ContentDiff(previous.Version, changed, download, removed, unused);
+    }
+
+    /// <summary>protect 模式非法属于命令行用法错误。</summary>
+    private static ProtectMatcher CreateProtectMatcher(IReadOnlyList<string> patterns)
+    {
+        try
+        {
+            return new ProtectMatcher(patterns);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new UsageException(exception.Message);
+        }
     }
 
     private static DateTimeOffset TruncateToSeconds(DateTimeOffset value) =>

@@ -1,3 +1,5 @@
+using Dfo.Launcher.Contracts.Manifests;
+
 namespace Dfo.ReleaseTool;
 
 /// <summary>源目录中的一个文件。</summary>

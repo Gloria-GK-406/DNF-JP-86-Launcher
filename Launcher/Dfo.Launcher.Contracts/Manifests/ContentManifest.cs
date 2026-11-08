@@ -44,6 +44,33 @@ public sealed record ContentManifest
 
     /// <summary><c>Script.pvf</c> 的条目；版本文件不含它时为 null。</summary>
     public ManifestFile? FindPvf() => this.FindFile(PvfPath);
+
+    /// <summary>
+    /// 对象相对 <see cref="ObjectBase"/> 的键：<c>&lt;sha256 前两位&gt;/&lt;sha256&gt;</c>，一律小写（BD-003）。
+    /// 发布工具写对象、启动器下载对象都用这一条规则。
+    /// </summary>
+    public static string GetObjectKey(string sha256)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sha256);
+        if (sha256.Length != 64 || !sha256.All(char.IsAsciiHexDigit))
+        {
+            throw new ArgumentException($"sha256 不是 64 位十六进制：{sha256}", nameof(sha256));
+        }
+
+        var lower = sha256.ToLowerInvariant();
+        return lower[..2] + "/" + lower;
+    }
+
+    /// <summary>
+    /// 文件对象的下载地址：<see cref="ObjectBase"/> + <see cref="GetObjectKey"/>。
+    /// <see cref="ObjectBase"/> 缺少末尾 <c>/</c> 时按有 <c>/</c> 处理。
+    /// </summary>
+    public Uri GetObjectUri(ManifestFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var objectBase = this.ObjectBase.EndsWith('/') ? this.ObjectBase : this.ObjectBase + "/";
+        return new Uri(new Uri(objectBase, UriKind.Absolute), GetObjectKey(file.Sha256));
+    }
 }
 
 /// <summary>版本文件中的一个受管文件。</summary>

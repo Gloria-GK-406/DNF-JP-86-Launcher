@@ -227,6 +227,30 @@ public sealed class ContentPublisherTests
     }
 
     [Fact]
+    public void ObjectUrisMatchStoredObjectPaths()
+    {
+        using var workspace = new ReleaseWorkspace();
+        workspace.CreateClient();
+
+        var manifest = new ContentPublisher().Publish(Options(workspace, "1.0")).Manifest;
+
+        var objectsRoot = Path.Combine(workspace.Cdn, "objects");
+        var expected = Directory.GetFiles(objectsRoot, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(objectsRoot, path).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal);
+        var fromUris = manifest.Files
+            .Select(file => manifest.GetObjectUri(file).AbsoluteUri)
+            .Select(uri =>
+            {
+                Assert.StartsWith(ReleaseWorkspace.ObjectBase, uri, StringComparison.Ordinal);
+                return uri[ReleaseWorkspace.ObjectBase.Length..];
+            })
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(expected, fromUris);
+    }
+
+    [Fact]
     public void ObjectBaseWithoutTrailingSlashIsNormalized()
     {
         using var workspace = new ReleaseWorkspace();

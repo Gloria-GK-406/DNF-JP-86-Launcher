@@ -1,6 +1,6 @@
-using Dfo.ReleaseTool;
+using Dfo.Launcher.Contracts.Manifests;
 
-namespace Dfo.Launcher.Updates.Tests.ReleaseTool;
+namespace Dfo.Launcher.Updates.Tests.Contracts;
 
 public sealed class ProtectMatcherTests
 {
@@ -49,5 +49,16 @@ public sealed class ProtectMatcherTests
     public void GlobSyntax(string pattern, string path, bool expected)
     {
         Assert.Equal(expected, new ProtectMatcher([pattern]).IsProtected(path));
+    }
+
+    [Theory]
+    [InlineData("../x")]
+    [InlineData("/abs")]
+    [InlineData("a\\b")]
+    [InlineData("a//b")]
+    [InlineData(" ")]
+    public void InvalidPatternThrowsArgumentException(string pattern)
+    {
+        Assert.Throws<ArgumentException>(() => new ProtectMatcher([pattern]));
     }
 }
