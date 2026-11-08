@@ -64,6 +64,13 @@ internal static class TestData
         return JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
     }
 
+    /// <summary>按契约选项序列化的 JSON 请求体（<c>application/json; charset=utf-8</c>）。</summary>
+    public static StringContent JsonContent<T>(T value) =>
+        new(System.Text.Json.JsonSerializer.Serialize(value, ContractJson.Options), System.Text.Encoding.UTF8, "application/json");
+
+    public static async Task<JsonNode> ReadJsonAsync(HttpResponseMessage response) =>
+        JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+
     public static async Task<ApiError> ReadErrorAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ApiError>(ContractJson.Options))!;
 }

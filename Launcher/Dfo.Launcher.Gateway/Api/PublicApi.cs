@@ -58,7 +58,7 @@ public static class PublicApi
         return Json(changelog.GetPage(page, pageSize));
     }
 
-    private static int ParseQuery(HttpRequest request, string name, int min, int max, int defaultValue, Dictionary<string, string> errors)
+    internal static int ParseQuery(HttpRequest request, string name, int min, int max, int defaultValue, Dictionary<string, string> errors)
     {
         if (!request.Query.TryGetValue(name, out var values))
         {

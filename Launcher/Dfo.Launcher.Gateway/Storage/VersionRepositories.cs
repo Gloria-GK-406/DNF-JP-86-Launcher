@@ -39,6 +39,14 @@ public sealed class ContentVersionRepository(GatewayDatabase database)
         return ReadSingle(command);
     }
 
+    /// <summary>全部版本，新的在前（后台版本列表）。</summary>
+    public IReadOnlyList<VersionRecord> List()
+    {
+        using var connection = database.Open();
+        using var command = GatewayDatabase.Command(connection, "SELECT " + Columns + " FROM content_versions ORDER BY id DESC");
+        return ReadAll(command);
+    }
+
     public VersionRecord Insert(SqliteTransaction transaction, string version, string manifestJson, string? pvfSha256, string notes, DateTimeOffset addedAt)
     {
         using var command = GatewayDatabase.Command(transaction, """
@@ -57,21 +65,30 @@ public sealed class ContentVersionRepository(GatewayDatabase database)
     private static VersionRecord? ReadSingle(SqliteCommand command)
     {
         using var reader = command.ExecuteReader();
-        if (!reader.Read())
+        return reader.Read() ? Read(reader) : null;
+    }
+
+    private static List<VersionRecord> ReadAll(SqliteCommand command)
+    {
+        using var reader = command.ExecuteReader();
+        var items = new List<VersionRecord>();
+        while (reader.Read())
         {
-            return null;
+            items.Add(Read(reader));
         }
 
-        return new VersionRecord
-        {
-            Id = reader.GetInt64(0),
-            Version = reader.GetString(1),
-            ManifestJson = reader.GetString(2),
-            PvfSha256 = reader.IsDBNull(3) ? null : reader.GetString(3),
-            Notes = reader.GetString(4),
-            AddedAt = GatewayDatabase.FromDb(reader.GetInt64(5)),
-        };
+        return items;
     }
+
+    private static VersionRecord Read(SqliteDataReader reader) => new()
+    {
+        Id = reader.GetInt64(0),
+        Version = reader.GetString(1),
+        ManifestJson = reader.GetString(2),
+        PvfSha256 = reader.IsDBNull(3) ? null : reader.GetString(3),
+        Notes = reader.GetString(4),
+        AddedAt = GatewayDatabase.FromDb(reader.GetInt64(5)),
+    };
 }
 
 /// <summary><c>launcher_versions</c>：只插入与查询（表上有禁止修改与删除的触发器）。</summary>
@@ -93,6 +110,14 @@ public sealed class LauncherVersionRepository(GatewayDatabase database)
         return ReadSingle(command);
     }
 
+    /// <summary>全部版本，新的在前（后台版本列表）。</summary>
+    public IReadOnlyList<VersionRecord> List()
+    {
+        using var connection = database.Open();
+        using var command = GatewayDatabase.Command(connection, "SELECT " + Columns + " FROM launcher_versions ORDER BY id DESC");
+        return ReadAll(command);
+    }
+
     public VersionRecord Insert(SqliteTransaction transaction, string version, string manifestJson, string notes, DateTimeOffset addedAt)
     {
         using var command = GatewayDatabase.Command(transaction, """
@@ -110,20 +135,29 @@ public sealed class LauncherVersionRepository(GatewayDatabase database)
     private static VersionRecord? ReadSingle(SqliteCommand command)
     {
         using var reader = command.ExecuteReader();
-        if (!reader.Read())
+        return reader.Read() ? Read(reader) : null;
+    }
+
+    private static List<VersionRecord> ReadAll(SqliteCommand command)
+    {
+        using var reader = command.ExecuteReader();
+        var items = new List<VersionRecord>();
+        while (reader.Read())
         {
-            return null;
+            items.Add(Read(reader));
         }
 
-        return new VersionRecord
-        {
-            Id = reader.GetInt64(0),
-            Version = reader.GetString(1),
-            ManifestJson = reader.GetString(2),
-            Notes = reader.GetString(3),
-            AddedAt = GatewayDatabase.FromDb(reader.GetInt64(4)),
-        };
+        return items;
     }
+
+    private static VersionRecord Read(SqliteDataReader reader) => new()
+    {
+        Id = reader.GetInt64(0),
+        Version = reader.GetString(1),
+        ManifestJson = reader.GetString(2),
+        Notes = reader.GetString(3),
+        AddedAt = GatewayDatabase.FromDb(reader.GetInt64(4)),
+    };
 }
 
 /// <summary>更新日志：游戏与启动器版本记录合并，按添加时间倒序。</summary>

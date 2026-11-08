@@ -4,6 +4,7 @@ using Dfo.Launcher.Gateway;
 using Dfo.Launcher.Gateway.Servers;
 using Dfo.Launcher.Mocks;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -29,14 +30,23 @@ internal sealed class GatewayTestHost : IAsyncDisposable
     private readonly string root;
     private GatewayFactory factory;
 
-    private GatewayTestHost(string root, MockGameServer server)
+    private GatewayTestHost(string root, MockGameServer server, GatewayTestHostOptions options)
     {
         this.root = root;
         this.Server = server;
+        this.Options = options;
         this.DatabasePath = Path.Combine(root, "db", "gateway.db");
-        this.factory = new GatewayFactory(this.DatabasePath, this.Clock);
+        this.factory = this.CreateFactory();
         this.Client = this.factory.CreateClient();
     }
+
+    /// <summary>后台初始密码（每个实例临时生成，不进仓库）；为 null 时网关没有初始密码。</summary>
+    public string? AdminPassword => this.Options.AdminPassword;
+
+    public GatewayTestHostOptions Options { get; }
+
+    /// <summary>临时目录，测试可在下面建发布目录等。</summary>
+    public string Root => this.root;
 
     public ManualTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 9, 12, 0, 0, TimeSpan.Zero));
 
@@ -46,7 +56,10 @@ internal sealed class GatewayTestHost : IAsyncDisposable
 
     public HttpClient Client { get; private set; }
 
-    public static async Task<GatewayTestHost> StartAsync(string pvfSha256 = TestData.Pvf)
+    public static Task<GatewayTestHost> StartAsync(string pvfSha256 = TestData.Pvf) =>
+        StartAsync(new GatewayTestHostOptions(), pvfSha256);
+
+    public static async Task<GatewayTestHost> StartAsync(GatewayTestHostOptions options, string pvfSha256 = TestData.Pvf)
     {
         var root = Path.Combine(Path.GetTempPath(), "dfo-gateway-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -56,7 +69,20 @@ internal sealed class GatewayTestHost : IAsyncDisposable
             PvfSha256 = pvfSha256,
             Channel = new Contracts.ChannelEndpoint("203.0.113.7", 7101),
         });
-        return new GatewayTestHost(root, server);
+        return new GatewayTestHost(root, server, options);
+    }
+
+    /// <summary>一个新的客户端（自己的 Cookie，未登录）。<paramref name="handleCookies"/> 为 false 时不保存 Cookie，可读到原始的 Set-Cookie。</summary>
+    public HttpClient CreateClient(bool handleCookies = true) =>
+        this.factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = handleCookies });
+
+    /// <summary>用 <see cref="AdminPassword"/> 登录 <paramref name="client"/>（默认 <see cref="Client"/>）。</summary>
+    public async Task LoginAsync(HttpClient? client = null)
+    {
+        using var response = await (client ?? this.Client).PostAsync(
+            "/admin/api/session",
+            TestData.JsonContent(new { password = this.AdminPassword }));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     public T Get<T>()
@@ -77,9 +103,11 @@ internal sealed class GatewayTestHost : IAsyncDisposable
         this.Client.Dispose();
         await this.factory.DisposeAsync();
         SqliteConnection.ClearAllPools();
-        this.factory = new GatewayFactory(this.DatabasePath, this.Clock);
+        this.factory = this.CreateFactory();
         this.Client = this.factory.CreateClient();
     }
+
+    private GatewayFactory CreateFactory() => new(this.DatabasePath, this.Clock, this.Options);
 
     /// <summary>一个没有任何进程监听的本机端口。</summary>
     public static int FreePort()
@@ -110,12 +138,17 @@ internal sealed class GatewayTestHost : IAsyncDisposable
         }
     }
 
-    private sealed class GatewayFactory(string databasePath, TimeProvider clock) : WebApplicationFactory<Program>
+    private sealed class GatewayFactory(string databasePath, TimeProvider clock, GatewayTestHostOptions options)
+        : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting("Gateway:DatabasePath", databasePath);
+
+            // 显式写空值，避免开发机上的环境变量混进测试。
+            builder.UseSetting("Gateway:Admin:InitialPassword", options.AdminPassword ?? string.Empty);
+            builder.UseSetting("Gateway:SigningPublicKey", options.SigningPublicKey ?? string.Empty);
 
             // 后台轮询只在启动时跑一次；测试用 RefreshAsync 驱动轮询。
             builder.UseSetting("Gateway:PollIntervalSeconds", "3600");
@@ -125,6 +158,9 @@ internal sealed class GatewayTestHost : IAsyncDisposable
             {
                 services.AddSingleton(clock);
                 services.AddSingleton<IStartupFilter>(new RemoteIpStartupFilter());
+
+                // 会话 Cookie 的密钥只放内存，不写当前用户的密钥目录；重启后需要重新登录。
+                services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             });
         }
     }
@@ -141,6 +177,19 @@ internal sealed class GatewayTestHost : IAsyncDisposable
             next(app);
         };
     }
+}
+
+/// <summary>测试网关的配置。</summary>
+internal sealed record GatewayTestHostOptions
+{
+    /// <summary>后台初始密码，默认每个实例随机生成；设为 null 表示不配置。</summary>
+    public string? AdminPassword { get; init; } = NewPassword();
+
+    /// <summary>签名公钥；默认不配置。</summary>
+    public string? SigningPublicKey { get; init; }
+
+    public static string NewPassword() =>
+        "pw-" + Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18));
 }
 
 /// <summary>可手动拨动的时钟；计时器仍用系统时间。</summary>

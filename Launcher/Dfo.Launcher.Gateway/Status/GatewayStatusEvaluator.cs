@@ -69,9 +69,10 @@ public sealed class GatewayStatusService(
     ServerMonitor monitor,
     ContentVersionService contentVersions)
 {
+    /// <summary>服务端视图按新鲜度修正（<see cref="ServerMonitor.GetEffective"/>）后再判定。</summary>
     public GatewayStatusView GetCurrent()
     {
-        var server = monitor.Current;
+        var server = monitor.GetEffective();
         var status = GatewayStatusEvaluator.Evaluate(
             maintenance.Get(),
             server,

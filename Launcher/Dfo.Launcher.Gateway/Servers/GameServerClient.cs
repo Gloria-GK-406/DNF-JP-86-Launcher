@@ -50,7 +50,8 @@ public sealed class GameServerClient
                 return ServerProbeResult.TokenRejected();
             }
 
-            if (!response.IsSuccessStatusCode)
+            // 约定只有 200；其他 2xx（含 204）同样不是约定的服务端。
+            if (response.StatusCode != HttpStatusCode.OK)
             {
                 return ServerProbeResult.NotAServer(DescribeStatus(response.StatusCode));
             }
@@ -71,11 +72,28 @@ public sealed class GameServerClient
         {
             return ServerProbeResult.Unreachable($"超时（{this.timeout.TotalSeconds:0} 秒）。");
         }
+        catch (HttpRequestException exception) when (IsConnectedButNotHttp(exception.HttpRequestError))
+        {
+            return ServerProbeResult.NotAServer("对方回应的不是 HTTP：" + exception.Message);
+        }
         catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
             return ServerProbeResult.Unreachable(exception.Message);
         }
     }
+
+    /// <summary>
+    /// 能连上、但对方说的不是（约定的）HTTP：判为无效而不是失联。
+    /// 连接被拒、DNS 失败（<see cref="HttpRequestError.ConnectionError"/>、<see cref="HttpRequestError.NameResolutionError"/>）、
+    /// 对方中途断开（<see cref="HttpRequestError.ResponseEnded"/>）与无法归类的错误仍判为失联。
+    /// TLS 握手失败也算"能连上但不是约定的服务"：多半是对 http 端口用了 https，或证书不对。
+    /// </summary>
+    public static bool IsConnectedButNotHttp(HttpRequestError error) => error is
+        HttpRequestError.InvalidResponse
+        or HttpRequestError.HttpProtocolError
+        or HttpRequestError.SecureConnectionError
+        or HttpRequestError.VersionNegotiationError
+        or HttpRequestError.ConfigurationLimitExceeded;
 
     /// <summary>
     /// 把注册或登录请求体 POST 到 <paramref name="path"/>（相对绑定地址的根），带 Bearer token 与 <c>X-Forwarded-For</c>。

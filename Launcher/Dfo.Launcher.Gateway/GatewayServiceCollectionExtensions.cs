@@ -1,3 +1,6 @@
+using Dfo.Launcher.Contracts.Signing;
+using Dfo.Launcher.Gateway.Admin;
+using Dfo.Launcher.Gateway.Releases;
 using Dfo.Launcher.Gateway.Servers;
 using Dfo.Launcher.Gateway.Services;
 using Dfo.Launcher.Gateway.Status;
@@ -17,6 +20,9 @@ public static class GatewayServiceCollectionExtensions
             .Validate(options => !string.IsNullOrWhiteSpace(options.DatabasePath), "Gateway:DatabasePath 不能为空。")
             .Validate(options => options.PollIntervalSeconds >= 1, "Gateway:PollIntervalSeconds 必须不小于 1。")
             .Validate(options => options.ServerTimeoutSeconds >= 1, "Gateway:ServerTimeoutSeconds 必须不小于 1。")
+            .Validate(options => options.CdnTimeoutSeconds >= 1, "Gateway:CdnTimeoutSeconds 必须不小于 1。")
+            .Validate(options => options.LauncherDownloadTimeoutSeconds >= 1, "Gateway:LauncherDownloadTimeoutSeconds 必须不小于 1。")
+            .Validate(options => IsEmptyOrValidPublicKey(options.SigningPublicKey), "Gateway:SigningPublicKey 必须为空或 32 字节 Ed25519 公钥的 base64。")
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
 
@@ -42,6 +48,21 @@ public static class GatewayServiceCollectionExtensions
         services.AddSingleton<ChangelogService>();
         services.AddSingleton<GatewayStatusService>();
 
+        services.AddSingleton<AdminAccountService>();
+        services.AddHostedService<AdminAccountInitializer>();
+        services.AddAdminAuthentication();
+
+        services.AddHttpClient(CdnClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = true,
+                MaxAutomaticRedirections = 5,
+                UseCookies = false,
+            });
+        services.AddSingleton<CdnClient>();
+        services.AddSingleton<ContentReleaseService>();
+        services.AddSingleton<LauncherReleaseService>();
+
         services.AddHttpClient(GameServerClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
             {
@@ -55,5 +76,23 @@ public static class GatewayServiceCollectionExtensions
         services.AddSingleton<ServerPoller>();
         services.AddHostedService(provider => provider.GetRequiredService<ServerPoller>());
         return services;
+    }
+
+    private static bool IsEmptyOrValidPublicKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return true;
+        }
+
+        try
+        {
+            _ = new Ed25519Verifier(key);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 }

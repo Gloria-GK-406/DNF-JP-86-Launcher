@@ -8,7 +8,8 @@ namespace Dfo.Launcher.Gateway.Services;
 
 /// <summary>
 /// 游戏内容版本：只插入与读取，最后添加的一条为有效版本（RQ-014）。
-/// 签名、CDN 抽查与差异摘要由后续单元在 <see cref="Add"/> 之前完成。
+/// 签名、结构、CDN 抽查与差异摘要由 <see cref="Releases.ContentReleaseService"/> 在 <see cref="Add"/> 之前完成；
+/// 管理 API 只经由它添加。
 /// </summary>
 public sealed class ContentVersionService(
     ContentVersionRepository repository,
@@ -18,6 +19,9 @@ public sealed class ContentVersionService(
 {
     /// <summary>有效版本（含版本文件原文）；还没有任何版本时为 null。</summary>
     public VersionRecord? GetEffective() => repository.GetLatest();
+
+    /// <summary>全部版本，新的在前。</summary>
+    public IReadOnlyList<VersionRecord> List() => repository.List();
 
     /// <summary>
     /// 添加版本：解析版本文件，要求版本号严格大于有效版本，提取 <c>Script.pvf</c> 的 sha256，
@@ -57,6 +61,9 @@ public sealed class LauncherVersionService(
     TimeProvider timeProvider)
 {
     public VersionRecord? GetEffective() => repository.GetLatest();
+
+    /// <summary>全部版本，新的在前。</summary>
+    public IReadOnlyList<VersionRecord> List() => repository.List();
 
     /// <summary>添加启动器版本：要求版本号严格大于有效版本，原文与更新内容原样保存。</summary>
     public VersionRecord Add(string manifestJson, string notes)

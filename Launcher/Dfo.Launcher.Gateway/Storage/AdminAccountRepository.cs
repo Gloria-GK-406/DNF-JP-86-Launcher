@@ -5,15 +5,22 @@ namespace Dfo.Launcher.Gateway.Storage;
 /// <summary>后台唯一账号的密码哈希（PBKDF2，BD-005）。哈希与盐为 base64。</summary>
 public sealed record AdminAccount(string PasswordHash, string Salt, int Iterations);
 
-/// <summary><c>admin_account</c> 单行表，供后续的管理认证单元使用。</summary>
+/// <summary><c>admin_account</c> 单行表。</summary>
 public sealed class AdminAccountRepository(GatewayDatabase database)
 {
+    private const string SelectSql = "SELECT password_hash, salt, iterations FROM admin_account WHERE id = 1";
+
     public AdminAccount? Get()
     {
         using var connection = database.Open();
-        using var command = GatewayDatabase.Command(connection, "SELECT password_hash, salt, iterations FROM admin_account WHERE id = 1");
-        using var reader = command.ExecuteReader();
-        return reader.Read() ? new AdminAccount(reader.GetString(0), reader.GetString(1), reader.GetInt32(2)) : null;
+        using var command = GatewayDatabase.Command(connection, SelectSql);
+        return Read(command);
+    }
+
+    public AdminAccount? Get(SqliteTransaction transaction)
+    {
+        using var command = GatewayDatabase.Command(transaction, SelectSql);
+        return Read(command);
     }
 
     /// <summary>创建或覆盖账号。</summary>
@@ -29,5 +36,11 @@ public sealed class AdminAccountRepository(GatewayDatabase database)
         command.Parameters.AddWithValue("$salt", account.Salt);
         command.Parameters.AddWithValue("$iterations", account.Iterations);
         command.ExecuteNonQuery();
+    }
+
+    private static AdminAccount? Read(SqliteCommand command)
+    {
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? new AdminAccount(reader.GetString(0), reader.GetString(1), reader.GetInt32(2)) : null;
     }
 }
