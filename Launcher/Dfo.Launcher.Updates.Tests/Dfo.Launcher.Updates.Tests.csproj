@@ -18,5 +18,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Dfo.Launcher.Contracts\Dfo.Launcher.Contracts.csproj" />
     <ProjectReference Include="..\Dfo.ReleaseTool\Dfo.ReleaseTool.csproj" />
+    <ProjectReference Include="..\Dfo.Launcher.Mocks\Dfo.Launcher.Mocks.csproj" />
   </ItemGroup>
 </Project>
