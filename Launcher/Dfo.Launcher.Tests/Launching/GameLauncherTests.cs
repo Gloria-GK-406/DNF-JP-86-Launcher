@@ -1,5 +1,6 @@
 using System.Diagnostics;
-using Dfo.Launcher.Api;
+using Dfo.Launcher.Contracts;
+using Dfo.Launcher.Contracts.Gateway;
 using Dfo.Launcher.Launching;
 
 namespace Dfo.Launcher.Tests.Launching;
@@ -51,11 +52,11 @@ public sealed class GameLauncherTests
         string loginId,
         string ticket)
     {
-        var login = new LauncherLogin(
+        var login = new LoginResponse(
             loginId,
             ticket,
             Now.AddMinutes(1),
-            new LauncherChannelEndpoint(host, port));
+            new ChannelEndpoint(host, port));
 
         Assert.Throws<ArgumentException>(() => A21LaunchArgumentBuilder.Build(login));
     }
@@ -70,7 +71,7 @@ public sealed class GameLauncherTests
             var log = new RecordingEventLog();
             var launcher = new GameLauncher(directory, new FixedTimeProvider(Now), starter, log);
 
-            var result = launcher.Launch(Login());
+            var result = launcher.Launch(GameLaunchKinds.A21, Login());
 
             Assert.True(result.Succeeded);
             Assert.NotNull(result.Exited);
@@ -97,7 +98,7 @@ public sealed class GameLauncherTests
         var log = new RecordingEventLog();
         var launcher = new GameLauncher("unused", new FixedTimeProvider(Now), starter, log);
 
-        var result = launcher.Launch(Login(expiry: Now));
+        var result = launcher.Launch(GameLaunchKinds.A21, Login(expiry: Now));
 
         Assert.False(result.Succeeded);
         Assert.Equal("ticket_expired", result.ErrorCode);
@@ -116,7 +117,7 @@ public sealed class GameLauncherTests
             var log = new RecordingEventLog();
             var launcher = new GameLauncher(directory, new FixedTimeProvider(Now), starter, log);
 
-            var result = launcher.Launch(Login());
+            var result = launcher.Launch(GameLaunchKinds.A21, Login());
 
             Assert.False(result.Succeeded);
             Assert.Equal("game_not_found", result.ErrorCode);
@@ -142,7 +143,7 @@ public sealed class GameLauncherTests
                 new ThrowingProcessStarter(),
                 log);
 
-            var result = launcher.Launch(Login());
+            var result = launcher.Launch(GameLaunchKinds.A21, Login());
 
             Assert.False(result.Succeeded);
             Assert.Equal("game_launch_failed", result.ErrorCode);
@@ -156,7 +157,26 @@ public sealed class GameLauncherTests
         }
     }
 
-    private static LauncherLogin Login(
+    [Theory]
+    [InlineData("")]
+    [InlineData("A21")]
+    [InlineData("a22")]
+    public void Unknown_launch_kind_is_rejected_before_any_file_or_process_is_touched(string launch)
+    {
+        var starter = new RecordingProcessStarter();
+        var log = new RecordingEventLog();
+        var launcher = new GameLauncher("unused", new FixedTimeProvider(Now), starter, log);
+
+        var result = launcher.Launch(launch, Login());
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("unsupported_launch", result.ErrorCode);
+        Assert.Equal("不支持的启动方式", result.Message);
+        Assert.Empty(starter.Starts);
+        Assert.Equal(["game_launch_unsupported"], log.Events);
+    }
+
+    private static LoginResponse Login(
         string mId = MId,
         string ticket = Ticket,
         DateTimeOffset? expiry = null) =>

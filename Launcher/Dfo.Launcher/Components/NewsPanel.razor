@@ -37,8 +37,12 @@
             }
             <button class="more" @onclick="OnShowAll">全部 ›</button>
         </div>
-        @{ var visible = Visible().Take(4).ToList(); }
-        @if (visible.Count == 0)
+        @{ var visible = Visible().Take(5).ToList(); }
+        @if (failed)
+        {
+            <ul><li class="empty">加载失败 <button class="linkbtn" @onclick="LoadAsync">重试</button></li></ul>
+        }
+        else if (visible.Count == 0)
         {
             <ul><li class="empty">@(loaded ? "暂无内容" : "正在加载…")</li></ul>
         }
@@ -56,23 +60,39 @@
 </div>
 
 @code {
-    private static readonly string[] Tabs = ["公告", "活动", "更新"];
+    private static readonly string[] Tabs = ["公告", "活动"];
 
     private IReadOnlyList<NewsItem> items = [];
     private List<NewsItem> featured = [];
     private string selectedTab = Tabs[0];
     private int slide;
     private bool loaded;
+    private bool failed;
     private Timer? timer;
 
     [Parameter]
     public EventCallback OnShowAll { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        items = (await Feed.GetNewsAsync(CancellationToken.None)).OrderByDescending(item => item.Date).ToList();
-        featured = items.Where(item => item.Featured).Take(5).ToList();
+        failed = false;
+        loaded = false;
+        var news = await Feed.GetNewsAsync(CancellationToken.None);
         loaded = true;
+        if (news is null)
+        {
+            failed = true;
+            return;
+        }
+
+        items = news;
+        // 轮播：进行中（网关只返回进行中的活动）且勾选了首页轮播的活动，最多 5 个。
+        featured = items.Where(item => item is { Kind: NewsKind.Event, Featured: true }).Take(5).ToList();
+        slide = 0;
+        timer?.Dispose();
+        timer = null;
         if (featured.Count > 1)
         {
             timer = new Timer(_ => InvokeAsync(() =>
@@ -86,8 +106,7 @@
     private IEnumerable<NewsItem> Visible() => selectedTab switch
     {
         "活动" => items.Where(item => item.Kind == NewsKind.Event),
-        "更新" => items.Where(item => item.Kind == NewsKind.Update),
-        _ => items.Where(item => item.Kind is NewsKind.Notice or NewsKind.Maintenance),
+        _ => items.Where(item => item.Kind == NewsKind.Notice),
     };
 
     public void Dispose() => timer?.Dispose();

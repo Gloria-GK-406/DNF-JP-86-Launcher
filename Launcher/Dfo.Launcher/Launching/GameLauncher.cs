@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Text.RegularExpressions;
-using Dfo.Launcher.Api;
+using Dfo.Launcher.Contracts.Gateway;
 
 namespace Dfo.Launcher.Launching;
 
@@ -13,9 +13,20 @@ public sealed record GameLaunchResult(
     string? Message = null,
     Task? Exited = null);
 
+/// <summary><c>status.server.launch</c> 的取值（设计稿第 4.2 节）：<c>DNF.exe</c> 的启动方式。</summary>
+public static class GameLaunchKinds
+{
+    public const string A21 = "a21";
+
+    /// <summary>区分大小写，未知值一律不认。</summary>
+    public static bool IsSupported(string? launch) => string.Equals(launch, A21, StringComparison.Ordinal);
+}
+
 public interface IGameLauncher
 {
-    GameLaunchResult Launch(LauncherLogin login);
+    /// <param name="launch">网关 <c>status.server.launch</c>；不认识时报 <c>unsupported_launch</c>，不启动。</param>
+    /// <param name="login">网关登录响应：channel 与票据。</param>
+    GameLaunchResult Launch(string launch, LoginResponse login);
 }
 
 public interface IGameProcessStarter
@@ -45,7 +56,7 @@ public static partial class A21LaunchArgumentBuilder
         "0", "0", "0", "0", "0", "0", "4D87",
     ];
 
-    public static string Build(LauncherLogin login)
+    public static string Build(LoginResponse login)
     {
         ArgumentNullException.ThrowIfNull(login);
         ArgumentNullException.ThrowIfNull(login.Channel);
@@ -74,25 +85,33 @@ public static partial class A21LaunchArgumentBuilder
 }
 
 public sealed class GameLauncher(
-    string launcherDirectory,
+    string gameDirectory,
     TimeProvider clock,
     IGameProcessStarter processStarter,
     ILauncherEventLog log) : IGameLauncher
 {
-    public GameLaunchResult Launch(LauncherLogin login)
+    public const string UnsupportedLaunchMessage = "不支持的启动方式";
+
+    public GameLaunchResult Launch(string launch, LoginResponse login)
     {
         ArgumentNullException.ThrowIfNull(login);
+        if (!GameLaunchKinds.IsSupported(launch))
+        {
+            log.Write("game_launch_unsupported");
+            return new(false, "unsupported_launch", UnsupportedLaunchMessage);
+        }
+
         if (clock.GetUtcNow() >= login.ExpiresAtUtc)
         {
             log.Write("game_launch_ticket_expired");
             return new(false, "ticket_expired", "登录票据已过期，请重新登录。");
         }
 
-        var executable = Path.Combine(launcherDirectory, "DNF.exe");
+        var executable = Path.Combine(gameDirectory, "DNF.exe");
         if (!File.Exists(executable))
         {
             log.Write("game_launch_executable_missing");
-            return new(false, "game_not_found", "启动器目录中未找到 DNF.exe。");
+            return new(false, "game_not_found", "游戏目录中未找到 DNF.exe。");
         }
 
         try
@@ -101,7 +120,7 @@ public sealed class GameLauncher(
             var startInfo = new ProcessStartInfo
             {
                 FileName = executable,
-                WorkingDirectory = launcherDirectory,
+                WorkingDirectory = gameDirectory,
                 UseShellExecute = false,
             };
             startInfo.ArgumentList.Add(argument);
