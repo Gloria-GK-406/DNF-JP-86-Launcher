@@ -17,5 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Dfo.Launcher.Contracts\Dfo.Launcher.Contracts.csproj" />
+    <ProjectReference Include="..\Dfo.ReleaseTool\Dfo.ReleaseTool.csproj" />
   </ItemGroup>
 </Project>
