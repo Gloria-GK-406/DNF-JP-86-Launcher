@@ -13,7 +13,7 @@ public static class AdminPasswordCommand
 
     /// <param name="input">标准输入；每行一个密码。</param>
     /// <param name="interactive">交互终端：显示提示并要求输入两次。输入被重定向时只读第一行、不提示。</param>
-    /// <returns>进程退出码：0 成功，1 输入缺失、两次不一致或密码不合格。</returns>
+    /// <returns>进程退出码：0 成功，1 输入缺失、两次不一致、首尾带空白或密码不合格。</returns>
     public static int Run(TextReader input, bool interactive, TextWriter output, TextWriter error, AdminAccountService accounts)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -43,6 +43,12 @@ public static class AdminPasswordCommand
             }
         }
 
+        if (HasSurroundingWhitespace(password))
+        {
+            error.WriteLine("密码首尾不能有空格等空白字符，未修改。用 echo 管道输入时，| 前不要留空格。");
+            return 1;
+        }
+
         try
         {
             accounts.SetPassword(password);
@@ -56,6 +62,10 @@ public static class AdminPasswordCommand
         output.WriteLine("后台密码已设置，已登录的会话全部失效。");
         return 0;
     }
+
+    // 首尾空白多半是输入时带进来的（如 Windows 下 echo pw | ... 会带上行尾空格），登录时却很难照样输入。
+    private static bool HasSurroundingWhitespace(string password) =>
+        password.Length > 0 && (char.IsWhiteSpace(password[0]) || char.IsWhiteSpace(password[^1]));
 }
 
 /// <summary>交互终端里读一行而不回显（退格可删除）。只实现 <see cref="ReadLine"/>。</summary>

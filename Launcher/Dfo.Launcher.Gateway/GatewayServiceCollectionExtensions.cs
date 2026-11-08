@@ -51,6 +51,8 @@ public static class GatewayServiceCollectionExtensions
         services.AddSingleton<AdminAccountService>();
         services.AddHostedService<AdminAccountInitializer>();
         services.AddAdminAuthentication();
+        services.AddAdminDataProtection();
+        services.AddAdminLoginRateLimiting();
 
         services.AddHttpClient(CdnClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler

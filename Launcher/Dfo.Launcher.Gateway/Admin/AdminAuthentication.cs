@@ -23,6 +23,9 @@ public static class AdminErrorCodes
     /// <summary>修改类请求不是 <c>application/json</c>（HTTP 415）。</summary>
     public const string UnsupportedMediaType = "unsupported_media_type";
 
+    /// <summary>登录尝试过于频繁（HTTP 429）。</summary>
+    public const string TooManyRequests = "too_many_requests";
+
     /// <summary>对象不存在（HTTP 404）。</summary>
     public const string NotFound = "not_found";
 

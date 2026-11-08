@@ -27,6 +27,9 @@ internal sealed class GatewayTestHost : IAsyncDisposable
     /// <summary>网关看到的启动器客户端 IP（TestServer 不填远端地址，由启动过滤器注入）。</summary>
     public static readonly IPAddress ClientIp = IPAddress.Parse("198.51.100.23");
 
+    /// <summary>测试用请求头：带上它时网关看到的远端 IP 改为它的值（限流测试模拟多个来源）。</summary>
+    public const string RemoteIpHeader = "X-Test-Remote-Ip";
+
     private readonly string root;
     private GatewayFactory factory;
 
@@ -159,8 +162,12 @@ internal sealed class GatewayTestHost : IAsyncDisposable
                 services.AddSingleton(clock);
                 services.AddSingleton<IStartupFilter>(new RemoteIpStartupFilter());
 
-                // 会话 Cookie 的密钥只放内存，不写当前用户的密钥目录；重启后需要重新登录。
-                services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+                // 默认会话 Cookie 的密钥只放内存，不写临时目录；重启后需要重新登录。
+                // PersistentDataProtection 时用网关自己的配置（数据库同目录的 keys/）。
+                if (!options.PersistentDataProtection)
+                {
+                    services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+                }
             });
         }
     }
@@ -171,7 +178,8 @@ internal sealed class GatewayTestHost : IAsyncDisposable
         {
             app.Use((HttpContext context, RequestDelegate nextMiddleware) =>
             {
-                context.Connection.RemoteIpAddress = ClientIp;
+                context.Connection.RemoteIpAddress =
+                    IPAddress.TryParse(context.Request.Headers[RemoteIpHeader].ToString(), out var overridden) ? overridden : ClientIp;
                 return nextMiddleware(context);
             });
             next(app);
@@ -187,6 +195,9 @@ internal sealed record GatewayTestHostOptions
 
     /// <summary>签名公钥；默认不配置。</summary>
     public string? SigningPublicKey { get; init; }
+
+    /// <summary>为 true 时会话密钥按网关配置持久化到数据库同目录的 <c>keys/</c>，而不是只放内存。</summary>
+    public bool PersistentDataProtection { get; init; }
 
     public static string NewPassword() =>
         "pw-" + Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18));

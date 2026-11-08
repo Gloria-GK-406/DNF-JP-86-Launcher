@@ -138,6 +138,9 @@ public sealed class AdminVersionApiTests : IAsyncLifetime
         Assert.NotEqual(manifest, tampered);
 
         await this.AssertContentRejectedAsync(tampered, AdminErrorCodes.InvalidSignature);
+
+        // 验签失败时不访问任何地址。
+        Assert.Empty(this.workspace.Cdn.Requests);
     }
 
     [Fact]
@@ -148,6 +151,9 @@ public sealed class AdminVersionApiTests : IAsyncLifetime
         var resigned = new Ed25519Signer(otherKey.PrivateKey).Sign(manifest);
 
         await this.AssertContentRejectedAsync(resigned, AdminErrorCodes.InvalidSignature);
+
+        // 验签失败时不访问任何地址。
+        Assert.Empty(this.workspace.Cdn.Requests);
     }
 
     [Fact]
@@ -157,6 +163,9 @@ public sealed class AdminVersionApiTests : IAsyncLifetime
         node.Remove("signature");
 
         await this.AssertContentRejectedAsync(node.ToJsonString(), AdminErrorCodes.InvalidSignature);
+
+        // 验签失败时不访问任何地址。
+        Assert.Empty(this.workspace.Cdn.Requests);
     }
 
     [Fact]

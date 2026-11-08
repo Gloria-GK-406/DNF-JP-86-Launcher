@@ -4,7 +4,8 @@ using Dfo.Launcher.Gateway.Api;
 namespace Dfo.Launcher.Gateway;
 
 /// <summary>
-/// 启动器网关入口。公开 API 在 <c>/api/launcher/v2/*</c>，管理 API 在 <c>/admin/api/*</c>（BD-005）。
+/// 启动器网关入口。公开 API 在 <c>/api/launcher/v2/*</c>，管理 API 在 <c>/admin/api/*</c>（BD-005），
+/// 运营后台页面在 <c>/admin/</c>（BD-006）。
 /// <c>reset-admin-password</c> 命令从标准输入读新密码并退出，不启动网关。
 /// </summary>
 public sealed class Program
@@ -26,6 +27,8 @@ public sealed class Program
 
         var app = builder.Build();
         app.UseApiErrors();
+        app.UseRateLimiter();
+        app.UseAdminPage();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAdminJsonOnly();
