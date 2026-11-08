@@ -15,13 +15,27 @@ public sealed class ContentRepairPlanner
     /// <param name="target">目标版本文件；只能来自 <see cref="ContentManifestVerifier"/>，所以信任根必然已配置。</param>
     /// <param name="installed">本地 <c>installed.json</c> 的版本文件；缺失时为 null，此时不删除任何文件。</param>
     /// <exception cref="OperationCanceledException">取消时在当前读块结束后抛出。</exception>
-    public async Task<ContentUpdatePlan> PlanAsync(
+    public Task<ContentUpdatePlan> PlanAsync(
         string gameDirectory,
         VerifiedContentManifest target,
         ContentManifest? installed,
         IProgress<RepairScanProgress>? progress,
+        CancellationToken cancellationToken) =>
+        this.PlanAsync(gameDirectory, target, installed, [], progress, cancellationToken);
+
+    /// <param name="pending">
+    /// 未提交的应用记录（<see cref="InstallState.ReadPending"/>）：与 <paramref name="installed"/> 一样当作旧列表，
+    /// 其中有、目标版本没有的文件也进入删除集合。
+    /// </param>
+    public async Task<ContentUpdatePlan> PlanAsync(
+        string gameDirectory,
+        VerifiedContentManifest target,
+        ContentManifest? installed,
+        IReadOnlyList<ContentManifest> pending,
+        IProgress<RepairScanProgress>? progress,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(pending);
         ArgumentException.ThrowIfNullOrEmpty(gameDirectory);
         ArgumentNullException.ThrowIfNull(target);
         var errors = ManifestValidator.Validate(target.Manifest, gameDirectory);
@@ -55,7 +69,7 @@ public sealed class ContentRepairPlanner
                 }
             }
 
-            if (!await IsCurrentAsync(path, file, OnRead, cancellationToken).ConfigureAwait(false))
+            if (!await ContentDiff.IsCurrentAsync(path, file, OnRead, cancellationToken).ConfigureAwait(false))
             {
                 downloads.Add(ContentDiff.ToDownload(target.Manifest, file));
                 pvfMismatch |= string.Equals(file.Path, ContentManifest.PvfPath, StringComparison.OrdinalIgnoreCase);
@@ -73,35 +87,11 @@ public sealed class ContentRepairPlanner
             TargetVersion = target.Version,
             Target = target,
             Downloads = downloads,
-            Deletes = installed is null ? [] : ContentDiff.RemovedPaths(installed, target.Manifest, gameDirectory),
+            Deletes = [.. (installed is null ? pending : [installed, .. pending])
+                .SelectMany(source => ContentDiff.RemovedPaths(source, target.Manifest, gameDirectory))
+                .Distinct(StringComparer.OrdinalIgnoreCase)],
             PvfMismatch = pvfMismatch,
             IsRepair = true,
         };
-    }
-
-    /// <summary>
-    /// 本地文件存在、大小与条目一致且 sha256 相符。大小不同时不必读内容；文件被独占或无权读取时算不一致。
-    /// </summary>
-    private static async Task<bool> IsCurrentAsync(
-        string path,
-        ManifestFile file,
-        Action<int> onRead,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var info = new FileInfo(path);
-            if (!info.Exists || info.Length != file.Size)
-            {
-                return false;
-            }
-
-            var local = await ContentDiff.HashFileAsync(path, onRead, cancellationToken).ConfigureAwait(false);
-            return ContentDiff.HashEquals(local, file.Sha256);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 }

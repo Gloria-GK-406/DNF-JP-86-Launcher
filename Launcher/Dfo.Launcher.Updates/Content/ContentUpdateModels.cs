@@ -55,6 +55,9 @@ public sealed record ContentCheckResult
     /// <summary><see cref="ContentCheckStatus.UpdateAvailable"/> 时的更新计划。</summary>
     public ContentUpdatePlan? Plan { get; init; }
 
+    /// <summary>未提交的应用记录（<see cref="InstallState.ReadPending"/>）；"检查并修复"按它们补充删除集合。</summary>
+    public IReadOnlyList<InstalledContent> Pending { get; init; } = [];
+
     /// <summary>只有 <see cref="ContentCheckStatus.UpToDate"/> 时才能开始游戏。</summary>
     public bool AllowsGameStart => this.Status == ContentCheckStatus.UpToDate;
 }

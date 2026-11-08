@@ -11,14 +11,30 @@ public sealed record InstalledContent(ContentManifest Manifest, string Json)
     public string Version => this.Manifest.Version;
 }
 
+/// <summary>未提交的应用记录（<c>applying.json</c> 及保留下来的更早记录）。</summary>
+/// <param name="Manifests">能解析的记录。</param>
+/// <param name="Corrupt">至少有一份记录解析不了：游戏目录处于未知状态，需要"检查并修复"。</param>
+public sealed record PendingApply(IReadOnlyList<InstalledContent> Manifests, bool Corrupt)
+{
+    public static PendingApply None { get; } = new([], false);
+}
+
 /// <summary>
 /// 本地安装状态 <c>&lt;游戏目录&gt;/.dnfupdate/installed.json</c>（设计稿第 6.4 节），内容是已安装版本的版本文件原文。
 /// 读取时只解析、不验签（第 6.1 节：信任本地）。
+/// <para>
+/// 另有未提交的应用记录 <c>applying.json</c>（对设计稿第 6.6 节的补充）：应用器在改动第一个游戏文件之前写入目标版本文件原文，
+/// <c>installed.json</c> 提交后删除。应用中断后、恢复前有效版本又变了时，检查更新靠它把"中断时可能已写入的内容"也算进差异。
+/// 写入新记录时，如果已有一份不同版本的记录，先把它另存为 <c>applying-&lt;版本&gt;.json</c>，连续多次中断也不丢。
+/// </para>
 /// </summary>
 public static class InstallState
 {
     public const string DirectoryName = ".dnfupdate";
     public const string FileName = "installed.json";
+    public const string ApplyingFileName = "applying.json";
+    private const string PreservedPrefix = "applying-";
+    private const string JsonExtension = ".json";
 
     public static string GetDirectory(string gameDirectory)
     {
@@ -27,6 +43,8 @@ public static class InstallState
     }
 
     public static string GetPath(string gameDirectory) => Path.Combine(GetDirectory(gameDirectory), FileName);
+
+    public static string GetApplyingPath(string gameDirectory) => Path.Combine(GetDirectory(gameDirectory), ApplyingFileName);
 
     /// <summary>
     /// 读取已安装版本。文件缺失，或内容解析不出版本文件（JSON 非法、缺字段、版本号不合法、<c>files</c> 有空元素）时
@@ -45,6 +63,114 @@ public static class InstallState
             return null;
         }
 
+        return Parse(json);
+    }
+
+    /// <summary>
+    /// 读取全部未提交的应用记录。没有时返回 <see cref="PendingApply.None"/>；文件被占用等 IO 错误照常抛出。
+    /// </summary>
+    public static PendingApply ReadPending(string gameDirectory)
+    {
+        var directory = GetDirectory(gameDirectory);
+        if (!Directory.Exists(directory))
+        {
+            return PendingApply.None;
+        }
+
+        var manifests = new List<InstalledContent>();
+        var corrupt = false;
+        foreach (var path in Directory.EnumerateFiles(directory).Where(path => IsPendingName(Path.GetFileName(path))).Order(StringComparer.Ordinal))
+        {
+            string json;
+            try
+            {
+                json = File.ReadAllText(path, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)
+            {
+                continue;
+            }
+
+            if (Parse(json) is { } manifest)
+            {
+                manifests.Add(manifest);
+            }
+            else
+            {
+                corrupt = true;
+            }
+        }
+
+        return manifests.Count == 0 && !corrupt ? PendingApply.None : new PendingApply(manifests, corrupt);
+    }
+
+    /// <summary>
+    /// 原子写入 <c>applying.json</c>。已有一份能解析、版本不同的记录时，先把它另存为 <c>applying-&lt;版本&gt;.json</c>；
+    /// 解析不了的旧记录直接覆盖（此时计划来自"检查并修复"的全量扫描）。
+    /// </summary>
+    public static void WriteApplying(string gameDirectory, string targetVersion, string manifestJson)
+    {
+        ArgumentNullException.ThrowIfNull(manifestJson);
+        var target = ReleaseVersion.Parse(targetVersion);
+        var directory = GetDirectory(gameDirectory);
+        Directory.CreateDirectory(directory);
+        var path = GetApplyingPath(gameDirectory);
+        string? existing = null;
+        try
+        {
+            existing = File.ReadAllText(path, Encoding.UTF8);
+        }
+        catch (FileNotFoundException)
+        {
+            // 没有旧记录。
+        }
+
+        if (existing is not null
+            && Parse(existing) is { } previous
+            && ReleaseVersion.Parse(previous.Version) != target)
+        {
+            var preserved = Path.Combine(directory, PreservedPrefix + ReleaseVersion.Parse(previous.Version) + JsonExtension);
+            if (!File.Exists(preserved))
+            {
+                WriteAtomic(preserved, existing);
+            }
+        }
+
+        WriteAtomic(path, manifestJson);
+    }
+
+    /// <summary>删除全部未提交的应用记录（提交后调用）。删不掉的留着：版本与已安装相同的记录不影响检查。</summary>
+    public static void ClearPending(string gameDirectory)
+    {
+        var directory = GetDirectory(gameDirectory);
+        try
+        {
+            foreach (var path in Directory.EnumerateFiles(directory).Where(path => IsPendingName(Path.GetFileName(path))))
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // 见上。
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // 见上。
+        }
+    }
+
+    private static bool IsPendingName(string name) =>
+        string.Equals(name, ApplyingFileName, StringComparison.OrdinalIgnoreCase)
+        || (name.StartsWith(PreservedPrefix, StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(JsonExtension, StringComparison.OrdinalIgnoreCase)
+            && ReleaseVersion.TryParse(name[PreservedPrefix.Length..^JsonExtension.Length], out _));
+
+    private static InstalledContent? Parse(string json)
+    {
         try
         {
             var manifest = JsonSerializer.Deserialize<ContentManifest>(json, ContractJson.Options);
@@ -71,8 +197,12 @@ public static class InstallState
         ArgumentNullException.ThrowIfNull(manifestJson);
         var directory = GetDirectory(gameDirectory);
         Directory.CreateDirectory(directory);
-        var target = Path.Combine(directory, FileName);
-        var temporary = Path.Combine(directory, $"{FileName}.{Guid.NewGuid():N}.tmp");
+        WriteAtomic(Path.Combine(directory, FileName), manifestJson);
+    }
+
+    private static void WriteAtomic(string target, string manifestJson)
+    {
+        var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))

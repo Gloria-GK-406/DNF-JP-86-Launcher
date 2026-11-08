@@ -92,6 +92,32 @@ internal static class ContentDiff
         }
     }
 
+    /// <summary>
+    /// 本地文件存在、大小与条目一致且 sha256 相符。大小不同时不读内容；文件被独占或无权读取时算不一致。
+    /// </summary>
+    public static async Task<bool> IsCurrentAsync(
+        string path,
+        ManifestFile file,
+        Action<int>? onRead,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length != file.Size)
+            {
+                return false;
+            }
+
+            var local = await HashFileAsync(path, onRead, cancellationToken).ConfigureAwait(false);
+            return HashEquals(local, file.Sha256);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static bool HashEquals(string? left, string? right) =>
         left is not null && right is not null && string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 }
