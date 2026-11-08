@@ -1,0 +1,101 @@
+using Dfo.Launcher.Contracts.Manifests;
+
+namespace Dfo.Launcher.Updates.Content;
+
+/// <summary><see cref="ContentUpdateChecker.CheckAsync"/> 的结果状态。</summary>
+public enum ContentCheckStatus
+{
+    /// <summary>构建没有配置信任根：没有访问网络，也没有读写任何文件。</summary>
+    TrustNotConfigured,
+
+    /// <summary>网关调用失败（见 <see cref="ContentCheckResult.ErrorCode"/>）。</summary>
+    GatewayError,
+
+    /// <summary>网关还没有有效游戏版本（<c>no_version</c>）。是否允许开始游戏由界面层决定。</summary>
+    NoRemoteVersion,
+
+    /// <summary>版本文件签名无效或校验失败（见 <see cref="ContentCheckResult.Errors"/>）；整份拒绝，不写任何文件。</summary>
+    InvalidManifest,
+
+    /// <summary>没有可用的 <c>installed.json</c>，需要执行"检查并修复"。</summary>
+    NeedsRepair,
+
+    UpToDate,
+
+    /// <summary>有需要下载或删除的文件，见 <see cref="ContentCheckResult.Plan"/>。</summary>
+    UpdateAvailable,
+}
+
+/// <summary>检查更新的结果。</summary>
+public sealed record ContentCheckResult
+{
+    /// <summary><see cref="ContentCheckResult.ErrorCode"/>：签名无效。</summary>
+    public const string InvalidSignatureCode = "invalid_signature";
+
+    /// <summary><see cref="ContentCheckResult.ErrorCode"/>：签名有效但内容不合规则。</summary>
+    public const string InvalidManifestCode = "invalid_manifest";
+
+    public required ContentCheckStatus Status { get; init; }
+
+    /// <summary><see cref="ContentCheckStatus.GatewayError"/>、<see cref="ContentCheckStatus.InvalidManifest"/> 时的错误码。</summary>
+    public string? ErrorCode { get; init; }
+
+    public string? Message { get; init; }
+
+    /// <summary><see cref="ContentCheckStatus.InvalidManifest"/> 时的具体原因。</summary>
+    public IReadOnlyList<string> Errors { get; init; } = [];
+
+    /// <summary>目标版本文件：<see cref="ContentCheckStatus.NeedsRepair"/>、<see cref="ContentCheckStatus.UpToDate"/>、
+    /// <see cref="ContentCheckStatus.UpdateAvailable"/> 时非空，供"检查并修复"直接使用。</summary>
+    public VerifiedContentManifest? Target { get; init; }
+
+    /// <summary>本地已安装版本；<see cref="ContentCheckStatus.NeedsRepair"/> 时为空。</summary>
+    public InstalledContent? Installed { get; init; }
+
+    /// <summary><see cref="ContentCheckStatus.UpdateAvailable"/> 时的更新计划。</summary>
+    public ContentUpdatePlan? Plan { get; init; }
+
+    /// <summary>只有 <see cref="ContentCheckStatus.UpToDate"/> 时才能开始游戏。</summary>
+    public bool AllowsGameStart => this.Status == ContentCheckStatus.UpToDate;
+}
+
+/// <summary>要下载的一个文件。</summary>
+/// <param name="File">版本文件中的条目（目标路径与解压后的 sha256、大小）。</param>
+/// <param name="ObjectUri">对象下载地址（<see cref="ContentManifest.GetObjectUri"/>）。</param>
+/// <param name="DownloadBytes">要下载的字节数：有 <c>zsize</c> 时为 <c>zsize</c>，否则为 <c>size</c>。</param>
+public sealed record PlannedDownload(ManifestFile File, Uri ObjectUri, long DownloadBytes);
+
+/// <summary>更新或修复的计划，由下载与应用（TASK-08）执行。</summary>
+public sealed record ContentUpdatePlan
+{
+    /// <summary>已安装版本；修复且没有 <c>installed.json</c> 时为空。</summary>
+    public string? InstalledVersion { get; init; }
+
+    public required string TargetVersion { get; init; }
+
+    /// <summary>目标版本文件（已验签、已校验）与原文；应用完成后把原文写入 <c>installed.json</c>。</summary>
+    public required VerifiedContentManifest Target { get; init; }
+
+    public required IReadOnlyList<PlannedDownload> Downloads { get; init; }
+
+    /// <summary>要删除的文件的相对路径（以 <c>/</c> 分隔），已排除命中新 <c>protect</c> 与不合法的路径。</summary>
+    public required IReadOnlyList<string> Deletes { get; init; }
+
+    public long TotalDownloadBytes => this.Downloads.Sum(download => download.DownloadBytes);
+
+    /// <summary>本地 <c>Script.pvf</c> 与目标版本不一致（或缺失），更新完成前不能开始游戏。</summary>
+    public bool PvfMismatch { get; init; }
+
+    /// <summary>由"检查并修复"（全量哈希）生成。</summary>
+    public bool IsRepair { get; init; }
+
+    public bool IsEmpty => this.Downloads.Count == 0 && this.Deletes.Count == 0;
+}
+
+/// <summary>修复扫描进度。</summary>
+/// <param name="ScannedFiles">已比对完的文件数。</param>
+/// <param name="TotalFiles">版本文件中的文件数。</param>
+/// <param name="ScannedBytes">已扫描的字节数（按版本文件中的 <c>size</c> 计；正在扫描的文件按已读字节计）。</param>
+/// <param name="TotalBytes">版本文件中全部文件的 <c>size</c> 之和。</param>
+/// <param name="CurrentPath">正在扫描的文件；扫描结束时为空。</param>
+public sealed record RepairScanProgress(int ScannedFiles, int TotalFiles, long ScannedBytes, long TotalBytes, string? CurrentPath);

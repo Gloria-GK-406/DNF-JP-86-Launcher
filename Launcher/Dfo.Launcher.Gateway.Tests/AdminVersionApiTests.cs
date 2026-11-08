@@ -220,6 +220,13 @@ public sealed class AdminVersionApiTests : IAsyncLifetime
             node => node["files"] = new JsonArray(),
             node => node["protect"] = new JsonArray("../x"),
             node => node["version"] = "v1",
+
+            // 以下为与启动器共享的规则（ContentManifestRules）带来的更严格检查。
+            node => node["objectBase"] = "http://cdn.example.com/objects/",
+            node => node["protect"] = new JsonArray((string)node["files"]!.AsArray()[0]!["path"]!),
+            node => node["files"]!.AsArray()[0]!["path"] = "Launcher.ini.",
+            node => node["files"]!.AsArray()[0]!["path"] = "LAUNCH~1.INI",
+            node => node["files"]!.AsArray()[0]!["zsize"] = 0,
         })
         {
             var copy = original.DeepClone().AsObject();
