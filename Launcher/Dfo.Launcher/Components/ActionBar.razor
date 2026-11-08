@@ -1,0 +1,160 @@
+@inherits ShellComponent
+
+<footer class="bar">
+    <div class="prog">
+        <div class="pl">
+            <b>@progress.Title</b>
+            @if (progress.Meta.Count > 0)
+            {
+                <span class="meta">
+                    @foreach (var meta in progress.Meta)
+                    {
+                        <span>@meta</span>
+                    }
+                </span>
+            }
+        </div>
+        @if (progress.Track is { } track)
+        {
+            <div class="track @(track < 0 ? "indet" : null)"><div class="fill" style="@(track >= 0 ? FormattableString.Invariant($"width:{track:0.#}%") : null)"></div></div>
+        }
+        <div class="sub">
+            @if (progress.Detail is { } detail)
+            {
+                <span class="@(progress.IsError ? "bad" : null)" title="@detail">@detail</span>
+            }
+            @if (progress.Extra is { } extra)
+            {
+                <span class="mono">@extra</span>
+            }
+            @if (progress.CanRetry)
+            {
+                <button @onclick="() => Shell.RetryAsync()">重试</button>
+            }
+        </div>
+    </div>
+    <div>
+        <div class="go">
+            <button class="primary @(primary.Accent ? "alt" : null)" disabled="@(!primary.Enabled)" @onclick="Press">@primary.Text</button>
+            <button class="gear" aria-label="更多操作" aria-expanded="@(menuOpen ? "true" : "false")" @onclick="() => menuOpen = !menuOpen">⚙</button>
+        </div>
+        <div class="hint">@primary.Hint</div>
+    </div>
+</footer>
+
+@if (menuOpen)
+{
+    <div class="menu-scrim" @onclick="() => menuOpen = false"></div>
+    <div class="menu" role="menu">
+        <button role="menuitem" disabled title="热更新上线后可用">检查并修复游戏文件 <small>未启用</small></button>
+        <button role="menuitem" @onclick="OpenDirectory">打开游戏目录</button>
+        <button role="menuitem" @onclick="ShowChangelog">查看更新日志</button>
+        <button role="menuitem" disabled title="诊断日志尚未接入">导出诊断日志 <small>未启用</small></button>
+    </div>
+}
+
+@code {
+    private bool menuOpen;
+    private PrimaryAction primary = default!;
+    private Progress progress = default!;
+
+    [Parameter]
+    public EventCallback OnShowChangelog { get; set; }
+
+    protected override void OnParametersSet() => Refresh();
+
+    protected override void OnShellChanged() => Refresh();
+
+    private void Refresh()
+    {
+        primary = Shell.Primary;
+        progress = Describe();
+    }
+
+    private async Task Press()
+    {
+        switch (primary.Kind)
+        {
+            case PrimaryActionKind.StartGame:
+                await Shell.StartGameAsync();
+                break;
+            // Update / PauseDownload are wired when the hot update service lands (Document/LauncherV2-Design.md section 6).
+        }
+    }
+
+    private void OpenDirectory()
+    {
+        menuOpen = false;
+        Shell.OpenGameDirectory();
+    }
+
+    private async Task ShowChangelog()
+    {
+        menuOpen = false;
+        await OnShowChangelog.InvokeAsync();
+    }
+
+    /// <summary>Track: null hides the bar, a negative value is indeterminate, otherwise a percentage.</summary>
+    private sealed record Progress(
+        string Title,
+        IReadOnlyList<string> Meta,
+        double? Track = null,
+        string? Detail = null,
+        string? Extra = null,
+        bool IsError = false,
+        bool CanRetry = false);
+
+    private Progress Describe()
+    {
+        if (Shell.LaunchError is { } launchError)
+        {
+            return new("启动失败", [], Detail: launchError, IsError: true);
+        }
+
+        if (Shell.Run == GameRunState.Starting)
+        {
+            return new("正在登录并启动游戏", [], -1);
+        }
+
+        if (Shell.Run == GameRunState.Running)
+        {
+            return new("游戏运行中", [], Detail: "游戏退出后可再次启动");
+        }
+
+        var content = Shell.Updates.Content;
+        switch (content.Kind)
+        {
+            case ContentUpdateKind.Checking:
+                return new("正在检查更新", [], -1);
+            case ContentUpdateKind.UpdateAvailable:
+                return new($"发现新版本 {content.TargetVersion}",
+                    content.InstalledVersion is { } current ? [$"当前 {current}"] : [],
+                    Detail: $"需下载 {Format.Megabytes(content.TotalBytes)} · {content.TotalFiles} 个文件");
+            case ContentUpdateKind.Downloading:
+                var percent = content.TotalBytes > 0 ? content.DownloadedBytes * 100d / content.TotalBytes : 0;
+                return new($"正在下载 {content.TargetVersion}",
+                    [
+                        $"{Format.Megabytes(content.DownloadedBytes)} / {Format.Megabytes(content.TotalBytes)}",
+                        Format.Speed(content.BytesPerSecond),
+                        $"剩余 {Format.Remaining(content.TotalBytes - content.DownloadedBytes, content.BytesPerSecond)}",
+                    ],
+                    percent, content.CurrentFile, $"{content.CompletedFiles} / {content.TotalFiles} 个文件");
+            case ContentUpdateKind.Applying:
+                return new("正在安装更新", [], -1, "请勿关闭启动器");
+        }
+
+        switch (Shell.Server)
+        {
+            case ServerState.Checking:
+                return new("正在连接服务器", [], -1);
+            case ServerState.ConfigError:
+                return new("启动器配置有误", [], Detail: Shell.ServerMessage, IsError: true, CanRetry: true);
+            case ServerState.Unavailable:
+                return new("无法连接服务器", [], Detail: Shell.ServerMessage, IsError: true, CanRetry: true);
+        }
+
+        return content.Kind == ContentUpdateKind.UpToDate
+            ? new("游戏已是最新", content.InstalledVersion is { } installed ? [installed] : [], Detail: $"启动器 {Format.LauncherVersion}")
+            : new("自动更新尚未启用", [], Detail: $"游戏内容随客户端整包更新 · 启动器 {Format.LauncherVersion}");
+    }
+}

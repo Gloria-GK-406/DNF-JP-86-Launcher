@@ -6,7 +6,12 @@ using Dfo.Launcher.Api;
 
 namespace Dfo.Launcher.Launching;
 
-public sealed record GameLaunchResult(bool Succeeded, string? ErrorCode = null, string? Message = null);
+/// <summary>The outcome of one launch; <see cref="Exited"/> completes when the started game process exits.</summary>
+public sealed record GameLaunchResult(
+    bool Succeeded,
+    string? ErrorCode = null,
+    string? Message = null,
+    Task? Exited = null);
 
 public interface IGameLauncher
 {
@@ -15,7 +20,8 @@ public interface IGameLauncher
 
 public interface IGameProcessStarter
 {
-    void Start(ProcessStartInfo startInfo);
+    /// <summary>Starts the process and returns a task that completes when it exits.</summary>
+    Task Start(ProcessStartInfo startInfo);
 }
 
 public interface ILauncherEventLog
@@ -99,9 +105,9 @@ public sealed class GameLauncher(
                 UseShellExecute = false,
             };
             startInfo.ArgumentList.Add(argument);
-            processStarter.Start(startInfo);
+            var exited = processStarter.Start(startInfo);
             log.Write("game_launch_succeeded");
-            return new(true);
+            return new(true, Exited: exited);
         }
         catch
         {
@@ -113,9 +119,18 @@ public sealed class GameLauncher(
 
 public sealed class SystemGameProcessStarter : IGameProcessStarter
 {
-    public void Start(ProcessStartInfo startInfo)
+    public Task Start(ProcessStartInfo startInfo)
     {
-        using var process = Process.Start(startInfo)
+        var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Process creation returned no process.");
+        return WaitAndDisposeAsync(process);
+    }
+
+    private static async Task WaitAndDisposeAsync(Process process)
+    {
+        using (process)
+        {
+            await process.WaitForExitAsync().ConfigureAwait(false);
+        }
     }
 }

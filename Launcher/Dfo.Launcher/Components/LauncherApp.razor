@@ -1,0 +1,38 @@
+@inherits ShellComponent
+
+<div class="win">
+    <TopBar View="view" ViewChanged="v => view = v" />
+
+    @if (Shell.Updates.ReadyLauncherVersion is { } version && !Shell.LauncherBannerDismissed)
+    {
+        <div class="banner" role="status">
+            <span>启动器 <span class="ver">@version</span> 已下载完成，重启后生效</span>
+            <button class="act" disabled title="启动器自更新尚未接入">立即重启</button>
+            <button class="later" @onclick="Shell.DismissLauncherBanner">下次启动时</button>
+        </div>
+    }
+
+    @switch (view)
+    {
+        case LauncherView.Changelog:
+            <ChangelogView />
+            break;
+        case LauncherView.Settings:
+            <SettingsView />
+            break;
+        default:
+            <section class="home">
+                <NewsPanel OnShowAll="() => view = LauncherView.Changelog" />
+                <AccountCard />
+            </section>
+            break;
+    }
+
+    <ActionBar OnShowChangelog="() => view = LauncherView.Changelog" />
+</div>
+
+@code {
+    private LauncherView view = LauncherView.Home;
+
+    protected override Task OnInitializedAsync() => Shell.InitializeAsync();
+}

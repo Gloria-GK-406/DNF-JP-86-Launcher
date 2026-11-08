@@ -1,0 +1,44 @@
+@inherits ShellComponent
+
+<header class="top">
+    <div class="logo"><b>DNF</b></div>
+    <nav class="nav">
+        <button aria-current="@Is(LauncherView.Home)" @onclick="() => Go(LauncherView.Home)">首页</button>
+        <button aria-current="@Is(LauncherView.Changelog)" @onclick="() => Go(LauncherView.Changelog)">更新日志</button>
+        <button aria-current="@Is(LauncherView.Settings)" @onclick="() => Go(LauncherView.Settings)">设置</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="srv" data-s="@ServerCss" title="@Shell.ServerMessage"><i></i><span>@ServerText</span></div>
+    <div class="caps">
+        <button aria-label="最小化" @onclick="Shell.MinimizeWindow">—</button>
+        <button class="close" aria-label="关闭" @onclick="Shell.CloseWindow">✕</button>
+    </div>
+</header>
+
+@code {
+    [Parameter]
+    public LauncherView View { get; set; }
+
+    [Parameter]
+    public EventCallback<LauncherView> ViewChanged { get; set; }
+
+    private string Is(LauncherView view) => view == View ? "true" : "false";
+
+    private Task Go(LauncherView view) => ViewChanged.InvokeAsync(view);
+
+    private string ServerCss => Shell.Server switch
+    {
+        ServerState.Ready => "ok",
+        ServerState.Checking => "check",
+        ServerState.ConfigError => "bad",
+        _ => "warn",
+    };
+
+    private string ServerText => Shell.Server switch
+    {
+        ServerState.Ready => "服务器正常",
+        ServerState.Checking => "正在连接服务器…",
+        ServerState.ConfigError => "配置错误",
+        _ => "服务器不可用",
+    };
+}

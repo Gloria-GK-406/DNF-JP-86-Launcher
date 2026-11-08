@@ -1,0 +1,67 @@
+@inherits ShellComponent
+
+<section class="sheet set">
+    <nav>
+        <button aria-current="@(tab == 0 ? "true" : "false")" @onclick="() => tab = 0">下载与更新</button>
+        <button aria-current="@(tab == 1 ? "true" : "false")" @onclick="() => tab = 1">游戏</button>
+        <button aria-current="@(tab == 2 ? "true" : "false")" @onclick="() => tab = 2">关于</button>
+    </nav>
+    <div class="form">
+        @switch (tab)
+        {
+            case 0:
+                <div class="f">
+                    <span>下载限速</span>
+                    <div>
+                        <span class="seg off">
+                            <button disabled aria-pressed="true">不限</button><button disabled aria-pressed="false">10 MB/s</button><button disabled aria-pressed="false">5 MB/s</button><button disabled aria-pressed="false">2 MB/s</button>
+                        </span>
+                        <small>热更新上线后可用。</small>
+                    </div>
+                </div>
+                <div class="f">
+                    <span>文件完整性</span>
+                    <div>
+                        <button class="btn2" disabled>检查并修复游戏文件</button>
+                        <small>逐个计算文件校验值，只重新下载损坏或缺失的文件。热更新上线后可用。</small>
+                    </div>
+                </div>
+                break;
+            case 1:
+                <div class="f">
+                    <span>游戏启动后</span>
+                    <div>
+                        <span class="seg">
+                            @foreach (var (behavior, label) in Behaviors)
+                            {
+                                <button aria-pressed="@(Shell.AfterLaunch == behavior ? "true" : "false")" @onclick="() => Shell.SetAfterLaunchAsync(behavior)">@label</button>
+                            }
+                        </span>
+                        <small>最小化或保持打开时，游戏退出后可以直接再次启动。</small>
+                    </div>
+                </div>
+                <div class="f">
+                    <span>游戏目录</span>
+                    <div><span class="mono" title="@Shell.GameDirectory">@Shell.GameDirectory</span></div>
+                </div>
+                break;
+            default:
+                <div class="f">
+                    <span>版本信息</span>
+                    <div class="mono">启动器 @Format.LauncherVersion · 游戏内容 @(Shell.Updates.Content.InstalledVersion ?? "未启用热更新")</div>
+                </div>
+                break;
+        }
+    </div>
+</section>
+
+@code {
+    private static readonly (AfterLaunchBehavior Behavior, string Label)[] Behaviors =
+    [
+        (AfterLaunchBehavior.Minimize, "最小化启动器"),
+        (AfterLaunchBehavior.Close, "关闭启动器"),
+        (AfterLaunchBehavior.KeepOpen, "保持打开"),
+    ];
+
+    private int tab;
+}

@@ -12,7 +12,8 @@
 - 启动器不会跟随 HTTP 3xx；应把 `BaseUrl` 直接配置为最终 HTTPS/loopback origin。这样 POST body 中的
   密码不会被重定向到第二个地址。
 - 当前原型在勾选“保存账号和密码”并成功登录后，会把 `loginId`、`password` 与 `remember` 明文保存到
-  `%LOCALAPPDATA%\DfoLauncher\preferences.json`；取消勾选并成功登录会清空已保存值。该文件应按敏感信息
+  启动器目录下的 `Launcher.preferences.json`（2026-11-08 更正：双开支持提交 1757529 起已不在
+  `%LOCALAPPDATA%\DfoLauncher\preferences.json`）；取消勾选并成功登录会清空已保存值。该文件应按敏感信息
   处理，不得提交、共享或写入日志。正式发布前必须改为 Windows 凭据保护方案。服务端只持久化账号、
   版本化密码记录和游戏数据；临时登录凭据不进入 SQLite。
 - HTTP 请求里的 `loginId` 是持久账号名。登录成功响应里的 `mId` 是每次重新生成的 6 位数字会话标识，

@@ -1,13 +1,16 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
+    <!-- BlazorWebView's WebView2 composition control needs the Windows SDK projection (Windows 10 1809+). -->
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <RootNamespace>Dfo.Launcher</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Dfo.Launcher.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Assets\launcher-hero.png" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Launcher.ini.example">

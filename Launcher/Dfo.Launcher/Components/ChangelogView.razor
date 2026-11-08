@@ -1,0 +1,55 @@
+@inject ILauncherContentFeed Feed
+
+<section class="sheet log">
+    @if (!loaded)
+    {
+        <div class="empty">正在加载…</div>
+    }
+    else if (entries.Count == 0)
+    {
+        <div class="empty">暂无更新日志<small>更新日志将在启动器网关上线后在这里显示</small></div>
+    }
+    else
+    {
+        <div class="vers" role="tablist" aria-label="版本">
+            @for (var i = 0; i < entries.Count; i++)
+            {
+                var index = i;
+                var entry = entries[i];
+                var kind = Format.Kind(entry.Kind);
+                <button role="tab" aria-selected="@(index == selected ? "true" : "false")" @onclick="() => selected = index">
+                    <b>@entry.Version</b><span class="chip @kind.Css">@kind.Label</span>
+                    <small>@Format.LongDate(entry.Date) · @entry.Title</small>
+                </button>
+            }
+        </div>
+        var current = entries[selected];
+        var currentKind = Format.Kind(current.Kind);
+        <article class="detail">
+            <h2>@current.Title</h2>
+            <div class="dm"><span class="chip @currentKind.Css">@currentKind.Label</span><span>@current.Version · @Format.LongDate(current.Date)</span></div>
+            @foreach (var section in current.Sections)
+            {
+                <h4>@section.Heading</h4>
+                <ul>
+                    @foreach (var item in section.Items)
+                    {
+                        <li>@item</li>
+                    }
+                </ul>
+            }
+        </article>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<ChangelogEntry> entries = [];
+    private int selected;
+    private bool loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        entries = (await Feed.GetChangelogAsync(CancellationToken.None)).OrderByDescending(entry => entry.Date).ToList();
+        loaded = true;
+    }
+}

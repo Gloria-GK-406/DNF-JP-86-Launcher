@@ -73,6 +73,7 @@ public sealed class GameLauncherTests
             var result = launcher.Launch(Login());
 
             Assert.True(result.Succeeded);
+            Assert.NotNull(result.Exited);
             var startInfo = Assert.Single(starter.Starts);
             Assert.Equal(Path.Combine(directory, "DNF.exe"), startInfo.FileName);
             Assert.Equal(directory, startInfo.WorkingDirectory);
@@ -178,12 +179,16 @@ public sealed class GameLauncherTests
     {
         public List<ProcessStartInfo> Starts { get; } = [];
 
-        public void Start(ProcessStartInfo startInfo) => this.Starts.Add(startInfo);
+        public Task Start(ProcessStartInfo startInfo)
+        {
+            this.Starts.Add(startInfo);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class ThrowingProcessStarter : IGameProcessStarter
     {
-        public void Start(ProcessStartInfo startInfo) =>
+        public Task Start(ProcessStartInfo startInfo) =>
             throw new InvalidOperationException($"secret process error for {startInfo.FileName}");
     }
 
