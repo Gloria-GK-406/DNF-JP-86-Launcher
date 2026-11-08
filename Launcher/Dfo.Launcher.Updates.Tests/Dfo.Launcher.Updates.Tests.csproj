@@ -20,5 +20,7 @@
     <ProjectReference Include="..\Dfo.Launcher.Updates\Dfo.Launcher.Updates.csproj" />
     <ProjectReference Include="..\Dfo.ReleaseTool\Dfo.ReleaseTool.csproj" />
     <ProjectReference Include="..\Dfo.Launcher.Mocks\Dfo.Launcher.Mocks.csproj" />
+    <!-- 引导器与 Updates 编译了同一份 CurrentPointer/LauncherLayout 源文件，用外部别名区分，按 JIT 方式测试其决策。 -->
+    <ProjectReference Include="..\Dfo.Launcher.Bootstrapper\Dfo.Launcher.Bootstrapper.csproj" Aliases="bootstrapper" />
   </ItemGroup>
 </Project>

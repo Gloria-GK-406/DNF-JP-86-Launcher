@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    引导器 DfoLauncher.exe（RQ-039、BD-007）：游戏目录中的固定入口，按 launcher/current.json 启动对应版本的启动器，
+    未确认的版本连续失败 2 次后回退。NativeAOT 发布，不依赖已安装的 .NET 运行时。
+    不引用 Contracts（避免把 BouncyCastle 带进 AOT）：版本指针与目录布局的源文件从 Updates 链接进来，只维护一份。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>DfoLauncher</AssemblyName>
+    <RootNamespace>Dfo.Launcher.Bootstrapper</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <!--
+    SDK 10.0.302 自带的 ILCompiler 与 NativeAOT 运行时包是 10.0.10，受 GHSA-p3jp-9v83-76w9（Brotli 解码越界写）影响，
+    NuGet 审计按错误拒绝还原。引导器会把运行时静态链接进 exe，所以改用已修复的 10.0.14，而不是压掉审计。
+    SDK 升级到自带 10.0.14 或更高版本后可以删掉这一段。
+  -->
+  <PropertyGroup>
+    <BootstrapperILCompilerVersion>10.0.14</BootstrapperILCompilerVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <KnownILCompilerPack Update="@(KnownILCompilerPack)" ILCompilerPackVersion="$(BootstrapperILCompilerVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Dfo.Launcher.Updates\SelfUpdate\LauncherLayout.cs" Link="Shared\LauncherLayout.cs" />
+    <Compile Include="..\Dfo.Launcher.Updates\SelfUpdate\CurrentPointer.cs" Link="Shared\CurrentPointer.cs" />
+  </ItemGroup>
+</Project>
