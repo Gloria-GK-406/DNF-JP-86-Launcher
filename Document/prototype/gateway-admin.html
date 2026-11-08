@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>启动器网关运营后台</title>
+<style>
+/* 布局沿用服务端 GM 后台（Web/gm-admin）：深色导轨 + 48px 顶栏 + 面板网格；主色用其 amber 色系，与 GM 后台区分又同属一家。
+   顶部"原型场景"条只用于评审，不属于后台界面。 */
+:root {
+  --bg: #f1eeea; --surface: #ffffff; --surface-2: #f9f6f2; --line: #e4ddd4; --line-strong: #d1c6b8;
+  --ink: #1f1a15; --ink-2: #5d5348; --ink-3: #94887a;
+  --accent: #8f4f24; --accent-soft: #f5e8dc;
+  --attn: #ad6a08; --attn-soft: #fcf1df; --ok: #1b7a4c; --ok-soft: #e2f3ea; --crit: #b5372a; --crit-soft: #fae6e2;
+  --rail: #1f1710; --rail-2: #2c2118; --rail-line: #3a2d21; --rail-ink: #eee3d6; --rail-ink-2: #a8957f; --rail-accent: #e0a458;
+  --rail-attn: #f0b456; --rail-ok: #4fcf8f; --rail-crit: #f0735d;
+  --font-body: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-data: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  /* 启动器预览固定深色，取自启动器样式 */
+  --l-glass: rgba(10,18,34,.86); --l-brass: #d9b66a; --l-brass-hi: #f1d48f; --l-ice: #5cc8f2; --l-text: #eef1f7; --l-muted: #9aa6bb; --l-dim: #66728a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f0c09; --surface: #17130f; --surface-2: #1d1813; --line: #2e261e; --line-strong: #42372b;
+    --ink: #ece4da; --ink-2: #b3a597; --ink-3: #7d6f62; --accent: #d9915a; --accent-soft: #33220f;
+    --attn: #e7a947; --attn-soft: #2e2410; --ok: #57c58a; --ok-soft: #12291c; --crit: #f0735d; --crit-soft: #351914;
+    --rail: #0b0805; --rail-2: #1a130c; --rail-line: #261c13;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f0c09; --surface: #17130f; --surface-2: #1d1813; --line: #2e261e; --line-strong: #42372b;
+  --ink: #ece4da; --ink-2: #b3a597; --ink-3: #7d6f62; --accent: #d9915a; --accent-soft: #33220f;
+  --attn: #e7a947; --attn-soft: #2e2410; --ok: #57c58a; --ok-soft: #12291c; --crit: #f0735d; --crit-soft: #351914;
+  --rail: #0b0805; --rail-2: #1a130c; --rail-line: #261c13;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 13.5px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mono { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.dim { color: var(--ink-2); } .faint { color: var(--ink-3); } .small { font-size: 12px; }
+[hidden] { display: none !important; }
+
+/* 评审条 */
+.review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; background: #2b2b2b; color: #ddd; font-size: 12px; }
+.review b { color: #fff; font-weight: 600; }
+.review .seg2 { display: flex; flex-wrap: wrap; gap: 4px; }
+.review button { border: 1px solid #555; background: #3a3a3a; color: #ddd; border-radius: 999px; padding: 2px 10px; cursor: pointer; font-size: 12px; }
+.review button[aria-pressed="true"] { background: #e0a458; border-color: #e0a458; color: #1f1710; font-weight: 600; }
+
+/* 外壳 */
+.app { display: grid; grid-template-columns: 212px minmax(0, 1fr); height: calc(100% - 36px); min-height: 640px; }
+.rail { background: var(--rail); color: var(--rail-ink); display: flex; flex-direction: column; min-height: 0; }
+.rail-brand { height: 48px; display: flex; align-items: center; gap: 10px; padding-inline: 14px; border-bottom: 1px solid var(--rail-line); }
+.rail-brand .mark { width: 26px; height: 26px; border-radius: 5px; background: var(--rail-accent); color: var(--rail); display: grid; place-items: center; font: 700 12px Georgia, serif; }
+.rail-brand b { font-size: 14px; } .rail-brand small { display: block; font-size: 11px; color: var(--rail-ink-2); line-height: 1.2; }
+.rail-nav { flex: 1; overflow-y: auto; padding: 10px 8px; display: grid; align-content: start; gap: 12px; }
+.rail-group { display: grid; gap: 2px; }
+.rail-label { font-size: 10.5px; letter-spacing: .16em; color: var(--rail-ink-2); padding: 0 10px 4px; }
+.rail-item { all: unset; box-sizing: border-box; height: 34px; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-inline: 10px; border-radius: 4px; cursor: pointer; font-size: 13.5px; color: var(--rail-ink); }
+.rail-item:hover { background: var(--rail-2); }
+.rail-item[aria-current="page"] { background: var(--rail-2); color: var(--rail-accent); font-weight: 600; }
+.rail-item:focus-visible { outline: 2px solid var(--rail-accent); outline-offset: -2px; }
+.rail-item svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.6; opacity: .8; }
+.ri-meta { font-family: var(--font-data); font-size: 10.5px; color: var(--rail-ink-2); }
+.ri-meta.attn { background: var(--rail-attn); color: var(--rail); padding: 0 6px; border-radius: 8px; font-weight: 600; }
+.ri-meta.crit { background: var(--rail-crit); color: var(--rail); padding: 0 6px; border-radius: 8px; font-weight: 600; }
+
+.main { min-width: 0; min-height: 0; display: grid; grid-template-rows: 48px minmax(0, 1fr); }
+.topbar { display: flex; align-items: center; gap: 12px; padding-inline: 16px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.crumbs { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.crumbs b { color: var(--ink); font-weight: 600; }
+.crumbs button { all: unset; cursor: pointer; } .crumbs button:hover { color: var(--accent); }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.iconbtn { border: 1px solid transparent; background: none; border-radius: 4px; height: 30px; padding: 0 8px; cursor: pointer; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.iconbtn:hover { background: var(--surface-2); border-color: var(--line); }
+.avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--surface); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+.content { overflow: auto; min-height: 0; }
+.page { padding: 16px 20px 28px; display: grid; gap: 14px; align-content: start; }
+
+/* 通用 */
+.ph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 32px; }
+.ph h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.ph p { margin: 0; width: 100%; color: var(--ink-3); font-size: 12.5px; order: 3; }
+.ph .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; min-width: 0; display: flex; flex-direction: column; }
+.panel-head { min-height: 42px; display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.panel-head h2 { margin: 0; font-size: 13.5px; font-weight: 600; }
+.panel-head .count { font-family: var(--font-data); font-size: 11.5px; color: var(--ink-3); }
+.panel-head .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.panel-body { padding: 14px; min-width: 0; }
+.panel-foot { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--surface-2); border-radius: 0 0 6px 6px; }
+.panel-foot .grow { flex: 1; min-width: 0; font-size: 12.5px; color: var(--ink-2); }
+.grid { display: grid; gap: 14px; }
+.g-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.g-main-side { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; }
+.btn { height: 30px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--surface); cursor: pointer; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn.primary:hover { filter: brightness(1.08); color: var(--surface); }
+.btn.danger { color: var(--crit); border-color: color-mix(in oklab, var(--crit) 45%, transparent); }
+.btn.danger.solid { background: var(--crit); color: #fff; border-color: var(--crit); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
+.linkbtn { all: unset; cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight: 500; }
+.linkbtn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.linkbtn.crit { color: var(--crit); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; color: var(--ink-2); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.pill.ok { color: var(--ok); } .pill.attn { color: var(--attn); } .pill.crit { color: var(--crit); } .pill.idle { color: var(--ink-3); } .pill.accent { color: var(--accent); }
+.warn-tip { position: relative; display: inline-flex; vertical-align: -3px; margin-right: 6px; color: var(--crit); cursor: help; outline: none; }
+.warn-tip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.warn-tip::after { content: attr(data-tip); position: absolute; left: -6px; bottom: calc(100% + 8px); z-index: 30; width: max-content; max-width: 400px; padding: 6px 10px; border-radius: 4px; background: var(--ink); color: var(--bg); font-size: 12px; line-height: 1.6; white-space: pre-line; box-shadow: 0 4px 14px rgb(0 0 0 / .18); opacity: 0; pointer-events: none; transform: translateY(2px); transition: opacity .12s, transform .12s; }
+.warn-tip:hover::after, .warn-tip:focus-visible::after { opacity: 1; transform: none; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 0 7px; line-height: 20px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+.chip.accent { background: var(--accent-soft); border-color: color-mix(in oklab, var(--accent) 35%, transparent); color: var(--accent); }
+.chip.ok { background: var(--ok-soft); border-color: color-mix(in oklab, var(--ok) 35%, transparent); color: var(--ok); }
+.chip.attn { background: var(--attn-soft); border-color: color-mix(in oklab, var(--attn) 35%, transparent); color: var(--attn); }
+.chip.crit { background: var(--crit-soft); border-color: color-mix(in oklab, var(--crit) 35%, transparent); color: var(--crit); }
+.banner { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
+.banner.attn { background: var(--attn-soft); border-color: color-mix(in oklab, var(--attn) 40%, transparent); }
+.banner.crit { background: var(--crit-soft); border-color: color-mix(in oklab, var(--crit) 40%, transparent); }
+.banner.ok { background: var(--ok-soft); border-color: color-mix(in oklab, var(--ok) 40%, transparent); }
+.banner .b-text { flex: 1; min-width: 240px; } .banner .b-text b { font-weight: 600; } .banner .b-text span { color: var(--ink-2); margin-left: 8px; }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--surface); }
+.tabs button { border: 0; background: none; padding: 4px 14px; font-size: 13px; cursor: pointer; color: var(--ink-2); }
+.tabs button + button { border-left: 1px solid var(--line); }
+.tabs button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.input, select.input, textarea.input { width: 100%; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); padding: 5px 9px; min-height: 32px; font-size: 13px; }
+textarea.input { resize: vertical; line-height: 1.6; }
+.input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px var(--accent-soft); }
+.input.bad { border-color: var(--crit); }
+.form { display: grid; gap: 14px; }
+.fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.field { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.field > label, .field .label { font-size: 12.5px; color: var(--ink-2); font-weight: 500; display: flex; justify-content: space-between; gap: 8px; }
+.field .hint { font-size: 11.5px; color: var(--ink-3); }
+.field .err { font-size: 11.5px; color: var(--crit); }
+.field .counter { font-family: var(--font-data); font-weight: 400; color: var(--ink-3); font-size: 11px; }
+.field .counter.over { color: var(--crit); }
+.check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; }
+.check input { accent-color: var(--accent); width: 15px; height: 15px; margin-top: 2px; flex: none; }
+.kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 12.5px; }
+.kv dt { color: var(--ink-3); } .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sub-title { font-size: 12px; color: var(--ink-3); letter-spacing: .06em; margin: 2px 0 -6px; }
+.empty-line { padding: 26px 14px; text-align: center; color: var(--ink-3); font-size: 13px; }
+.note { font-size: 12px; color: var(--ink-3); margin: 0; }
+
+table.ledger { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+/* 概览 */
+.stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.stat { padding: 12px 16px; display: grid; gap: 2px; min-width: 0; }
+.stat + .stat { border-left: 1px solid var(--line); }
+.stat .l { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.stat .v { font-size: 22px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat .s { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat.ok .v { color: var(--ok); } .stat.attn .v { color: var(--attn); } .stat.crit .v { color: var(--crit); } .stat.idle .v { color: var(--ink-3); }
+.feedrow { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 7px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.feedrow:last-child { border-bottom: 0; }
+.feedrow time { font-family: var(--font-data); color: var(--ink-3); font-size: 11.5px; }
+
+/* 启动器预览（固定深色） */
+.lprev { border-radius: 6px; padding: 14px; background: #0a1322 linear-gradient(160deg, #1d2d4a 0%, #0a1322 70%); display: grid; gap: 10px; color: var(--l-text); }
+.lprev .cap { font-size: 11px; color: var(--l-muted); letter-spacing: .08em; display: flex; justify-content: space-between; }
+.lslide { border: 1px solid rgba(255,255,255,.1); border-radius: 8px; padding: 14px 16px; background: var(--l-glass); min-height: 100px; display: flex; flex-direction: column; justify-content: flex-end; }
+.lslide .tag { align-self: flex-start; font-size: 10.5px; padding: 1px 7px; border-radius: 3px; background: var(--l-brass); color: #1a1405; font-weight: 700; margin-bottom: 6px; }
+.lslide h3 { margin: 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.lslide p { margin: 3px 0 0; font-size: 11.5px; color: var(--l-muted); overflow-wrap: anywhere; }
+.lrow { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; font-size: 12px; padding: 7px 10px; border-radius: 6px; background: var(--l-glass); border: 1px solid rgba(255,255,255,.07); }
+.lrow .k { font-size: 10.5px; text-align: center; border-radius: 3px; border: 1px solid; }
+.k.n { color: var(--l-ice); border-color: rgba(92,200,242,.4); } .k.e { color: var(--l-brass-hi); border-color: rgba(217,182,106,.4); } .k.u { color: #3ddc97; border-color: rgba(61,220,151,.4); }
+.lrow span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrow time { font: 11px var(--font-data); color: var(--l-dim); }
+.lpreview-log { border-radius: 6px; padding: 16px 18px; background: #0d1626; color: var(--l-text); }
+.lpreview-log h3 { margin: 0; font-size: 17px; }
+.lpreview-log .dm { font-size: 12px; color: var(--l-muted); margin: 4px 0 10px; display: flex; gap: 8px; align-items: center; }
+.lpreview-log h4 { margin: 10px 0 4px; font-size: 12px; font-weight: 500; color: var(--l-brass); }
+.lpreview-log .notes { font-size: 12.5px; line-height: 1.8; color: #d5dbe6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lpreview-log ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.8; color: #d5dbe6; }
+.lchip { font-size: 10.5px; border-radius: 3px; padding: 0 5px; border: 1px solid; }
+.lchip.client { color: var(--l-ice); border-color: rgba(92,200,242,.4); } .lchip.launcher { color: #3ddc97; border-color: rgba(61,220,151,.4); }
+
+/* 活动看板 */
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.col { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; padding: 10px; align-content: start; min-height: 180px; }
+.col-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 4px; font-size: 13px; font-weight: 600; }
+.col-head .count { font: 11.5px var(--font-data); color: var(--ink-3); font-weight: 400; }
+.col-head .hint { margin-left: auto; font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; display: grid; gap: 4px; }
+.card.feat { box-shadow: inset 3px 0 0 var(--accent); }
+.card.ended { opacity: .7; }
+.card .top { display: flex; align-items: center; gap: 6px; }
+.card b { font-size: 13.5px; font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.card p { margin: 0; font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.card time { font: 11.5px var(--font-data); color: var(--ink-3); }
+.card .acts { display: flex; gap: 12px; padding-top: 4px; border-top: 1px dashed var(--line); margin-top: 2px; }
+
+/* 添加流程 */
+.wizard { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.wizard span { flex: 1; padding: 9px 14px; font-size: 12.5px; color: var(--ink-3); display: flex; gap: 8px; align-items: center; }
+.wizard span + span { border-left: 1px solid var(--line); }
+.wizard span i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; font: 600 11px var(--font-data); font-style: normal; flex: none; }
+.wizard span.on { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+.wizard span.on i { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+.wizard span.done { color: var(--ok); } .wizard span.done i { border-color: var(--ok); background: var(--ok); color: var(--surface); }
+.drop { border: 1.5px dashed var(--line-strong); border-radius: 6px; padding: 28px 16px; text-align: center; display: grid; gap: 8px; justify-items: center; background: var(--surface-2); }
+.drop b { font-size: 14px; } .drop span { font-size: 12px; color: var(--ink-3); }
+.checks { display: grid; gap: 6px; }
+.checks div { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; font-size: 12.5px; align-items: start; }
+.checks i { font-style: normal; font-weight: 700; text-align: center; }
+.checks .ok i { color: var(--ok); } .checks .bad i { color: var(--crit); } .checks .bad { color: var(--crit); }
+pre.json { margin: 0; padding: 12px 14px; background: var(--surface-2); border-radius: 4px; border: 1px solid var(--line); font: 12px/1.6 var(--font-data); overflow: auto; white-space: pre; color: var(--ink-2); max-height: 260px; }
+pre.json .k { color: var(--accent); } pre.json .s { color: var(--ok); }
+
+/* 维护与服务端 */
+.bind { max-width: 560px; margin: 8px auto 0; width: 100%; }
+.switch { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 2px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.switch .track { position: relative; width: 46px; height: 24px; border-radius: 999px; background: var(--ok); transition: background .2s; flex: none; }
+.switch .knob { position: absolute; top: 3px; left: 25px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .2s; }
+.switch[aria-checked="false"] .track { background: var(--crit); }
+.switch[aria-checked="false"] .knob { left: 3px; }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+dl.kvlist { display: grid; grid-template-columns: 140px minmax(0, 1fr); margin: 0; font-size: 13px; }
+dl.kvlist dt, dl.kvlist dd { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; }
+dl.kvlist dt { color: var(--ink-3); background: var(--surface-2); }
+dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
+
+/* 弹窗与提示 */
+.scrim { position: fixed; inset: 0; background: rgba(20,14,8,.45); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.dialog { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); border-radius: 8px; border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.3); display: grid; }
+.dialog header { padding: 14px 18px 0; } .dialog h3 { margin: 0; font-size: 16px; }
+.dialog .body { padding: 12px 18px; display: grid; gap: 12px; font-size: 13px; }
+.dialog footer { padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); background: var(--surface-2); border-radius: 0 0 8px 8px; }
+.toast { position: fixed; right: 20px; bottom: 20px; z-index: 60; background: var(--ink); color: var(--surface); padding: 9px 14px; border-radius: 6px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.25); max-width: 420px; }
+
+@media (max-width: 1180px) { .g-main-side, .g-2 { grid-template-columns: minmax(0, 1fr); } .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .stats .stat:nth-child(4) { border-left: 0; } .stats .stat:nth-child(n+4) { border-top: 1px solid var(--line); } }
+@media (max-width: 860px) { .board { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; height: auto; }
+  .rail { flex-direction: row; overflow-x: auto; } .rail-brand { border-bottom: 0; } .rail-nav { display: flex; padding: 6px; gap: 2px; } .rail-group { display: flex; } .rail-label { display: none; }
+  .rail-item { grid-template-columns: 16px auto; white-space: nowrap; } .ri-meta { display: none; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .page { padding: 12px 16px 24px; } .wizard { flex-direction: column; } .wizard span + span { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="review" role="group" aria-label="原型场景">
+  <b>运营后台原型</b><span>场景（只用于评审，不属于后台）：</span>
+  <div class="seg2" id="scenes"></div>
+  <span style="margin-left:auto;opacity:.7">数据均为示例 · 配套设计稿 LauncherV2-Design.md 第 4 节</span>
+</div>
+
+<div class="app">
+  <aside class="rail">
+    <div class="rail-brand"><div class="mark">DNF</div><div><b>启动器网关</b><small>运营后台</small></div></div>
+    <nav class="rail-nav" id="nav"></nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="top-right">
+        <button class="iconbtn" id="theme" title="切换外观">◐ 外观</button>
+        <button class="iconbtn">退出登录</button>
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+
+<div id="modal"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ICON = {
+    home: '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',
+    news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h6M8 13h6"/>',
+    event: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    rel: '<path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10"/>',
+    server: '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/>',
+    audit: '<path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/>',
+    warn: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
+  };
+  const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+  const NOW = '2026-11-08T22:00';
+  const nowLabel = () => '11/08 22:00';
+
+  /* ---------- 示例数据 ---------- */
+  const SCENES = {
+    normal: { label: '正常运营' },
+    maint: { label: '维护中' },
+    pvf: { label: 'PVF 不一致' },
+    invalid: { label: '服务端无效' },
+    offline: { label: '服务端失联' },
+    unbound: { label: '未绑定服务端' },
+  };
+  const notices = [
+    { id: 4, title: '11/12 例行维护', body: '10:00 – 12:00（JST）例行维护，维护期间无法登录。', at: '11/08 18:02', by: 'gloria' },
+    { id: 3, title: '启动器 1.4.0 支持自动更新', body: '新版启动器会在后台下载更新，重启后生效。', at: '11/06 10:00', by: 'gloria' },
+    { id: 2, title: '关于账号安全的提醒', body: '请勿在第三方网站输入游戏账号密码。', at: '11/02 12:30', by: 'ops-mika' },
+  ];
+  const events = [
+    { id: 1, title: '周末掉落双倍', summary: '全地下城史诗掉率 ×2。', start: '2026-11-14T18:00', end: '2026-11-17T06:00', featured: true },
+    { id: 2, title: '深渊派对开放', summary: '每日 20:00 – 23:00 开放深渊派对入口。', start: '2026-11-01T00:00', end: '2026-11-30T23:59', featured: true },
+    { id: 3, title: '新手冲级奖励', summary: '新建角色 30 天内升到 70 级可领取礼包。', start: '2026-10-20T00:00', end: '', featured: false },
+    { id: 4, title: '万圣节南瓜收集', summary: '活动已结束，奖励已通过邮件发放。', start: '2026-10-25T00:00', end: '2026-11-01T06:00', featured: false },
+  ];
+  const versions = [
+    { v: '0.2.13', at: '11/01 11:20', by: 'gloria', files: 2311, size: '6.80 GB', cdn: 'https://cdn.example.com/stable/', pvf: 'ab12…77c3', sig: 'ed25519 ✓', notes: '【新增】\n掉落活动支持按地下城配置抽取倍率。\n\n【修复】\n- 循环任务中队员无法绑定任务进度\n- 队长离开后队伍成员状态未刷新' },
+    { v: '0.2.12', at: '10/25 10:30', by: 'ops-mika', files: 2311, size: '6.79 GB', cdn: 'https://cdn.example.com/stable/', pvf: '3e90…a51c', sig: 'ed25519 ✓', notes: '日常刷新时间统一为 06:00。\n修复遗忘之地时限结束后未正确退出的问题。' },
+    { v: '0.2.11-c', at: '10/18 09:50', by: 'gloria', files: 2305, size: '6.71 GB', cdn: 'https://cdn.example.com/stable/', pvf: '61dd…0b42', sig: 'ed25519 ✓', notes: '替换部分界面贴图（NPK 6 个）。' },
+  ];
+  const launchers = [
+    { v: '1.4.0', at: '11/06 09:58', by: 'gloria', url: 'https://cdn.example.com/launcher/Dfo.Launcher-1.4.0-win-x64.zip', size: '38.2 MB', notes: '全新界面；支持启动器自更新与游戏内容热更新。' },
+    { v: '1.3.2', at: '10/12 14:20', by: 'gloria', url: 'https://cdn.example.com/launcher/Dfo.Launcher-1.3.2-win-x64.zip', size: '21.4 MB', notes: '修复登录票据过期后无法重试的问题。' },
+  ];
+  const SAMPLE_CONTENT = { v: '0.2.14', files: 2316, size: '6.84 GB', cdn: 'https://cdn.example.com/stable/', pvf: '9c41…e07a', sig: 'ed25519 ✓', added: 37, addedSize: '412.6 MB', unused: 12, unusedSize: '84.0 MB' };
+  const SAMPLE_LAUNCHER = { v: '1.4.1', url: 'https://cdn.example.com/launcher/Dfo.Launcher-1.4.1-win-x64.zip', size: '38.4 MB', sha: '4f0a…9d21', sig: 'ed25519 ✓' };
+  const server = { addr: '10.0.0.12:8090', token: 'gw_live_••••••••3f9a', name: '正式服', version: '0.2.6', boundAt: '10/20 16:12' };
+  const audit = [
+    ['11/08 18:02', 'gloria', '添加公告', '「11/12 例行维护」'],
+    ['11/08 17:41', 'ops-mika', '创建活动', '「周末掉落双倍」'],
+    ['11/06 09:58', 'gloria', '添加启动器版本', '1.4.0'],
+    ['11/01 11:20', 'gloria', '添加游戏版本', '0.2.13'],
+    ['11/01 11:02', 'gloria', '切换为开放', ''],
+    ['11/01 10:00', 'gloria', '切换为维护', ''],
+  ];
+  const S = { scene: 'normal', page: 'home', flow: null, relTab: 'content', relSel: '0.2.13', maint: false };
+  const sc = () => S.scene;
+  const bound = () => sc() !== 'unbound';
+  // 服务端健康状况：健康 = 状态接口正常返回且内容合法；无效 = 能连上但返回不合法（token 失效、内容不符合约定）；失联 = 连不上或超时。
+  const health = () => ({ unbound: null, offline: 'lost', invalid: 'invalid' }[sc()] ?? 'ok');
+  const HEALTH = { ok: ['ok', '健康'], invalid: ['crit', '无效'], lost: ['crit', '失联'] };
+  const online = () => health() === 'ok';
+  const up = online;
+  // 服务端报告的 PVF："PVF 不一致"场景里服务端还在用 0.2.12 的 PVF。
+  const serverPvf = () => sc() === 'pvf' ? '3e90…a51c' : current().pvf;
+  const pvfOk = () => serverPvf() === current().pvf;
+  const inMaint = () => S.maint;
+  const current = () => versions[0];
+
+  /* ---------- 外壳 ---------- */
+  const PAGES = [
+    ['运营', [['home', '概览', 'home'], ['notice', '公告', 'news'], ['event', '活动', 'event']]],
+    ['发布', [['rel', '版本', 'rel']]],
+    ['系统', [['server', '服务端', 'server'], ['audit', '操作记录', 'audit']]],
+  ];
+  const TITLE = Object.fromEntries(PAGES.flatMap(([g, items]) => items.map(([k, l]) => [k, [g, l]])));
+
+  function shell() {
+    $('#scenes').innerHTML = Object.entries(SCENES).map(([k, v]) => `<button data-scene="${k}" aria-pressed="${k === sc()}">${v.label}</button>`).join('');
+    const running = events.filter(e => evState(e) === 'running').length;
+    const meta = {
+      notice: `<span class="ri-meta">${notices.length}</span>`,
+      event: running ? `<span class="ri-meta">${running} 进行中</span>` : '',
+      server: inMaint() ? '<span class="ri-meta attn">维护中</span>' : !bound() ? '<span class="ri-meta crit">未绑定</span>' : !online() ? `<span class="ri-meta crit">${HEALTH[health()][1]}</span>` : !pvfOk() ? '<span class="ri-meta crit">PVF</span>' : '',
+    };
+    $('#nav').innerHTML = PAGES.map(([g, items]) => `<div class="rail-group"><div class="rail-label">${g}</div>${items.map(([k, l, ic]) => `<button class="rail-item" data-page="${k}" aria-current="${k === S.page ? 'page' : 'false'}">${svg(ic)}<span>${l}</span>${meta[k] || ''}</button>`).join('')}</div>`).join('');
+    const [g, l] = TITLE[S.page];
+    $('#crumbs').innerHTML = S.flow ? `${g} / <button data-page="${S.page}">${l}</button> / <b>${S.flow.title}</b>` : `${g} / <b>${l}</b>`;
+  }
+
+  function render() {
+    shell();
+    const view = S.flow ? S.flow.view : VIEW[S.page];
+    $('#content').innerHTML = `<div class="page">${view()}</div>`;
+    (S.flow ? S.flow.wire : WIRE[S.page])?.();
+  }
+  const go = page => { S.page = page; S.flow = null; render(); $('#content').scrollTop = 0; };
+  const startFlow = flow => { S.flow = flow; render(); $('#content').scrollTop = 0; };
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 2600); }
+  function dialog({ title, body, ok, danger, onOk, wide }) {
+    $('#modal').innerHTML = `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t" ${wide ? 'style="width:min(600px,100%)"' : ''}><header><h3 id="dlg-t">${title}</h3></header><div class="body">${body}</div><footer><button class="btn" data-x>取消</button><button class="btn ${danger ? 'danger solid' : 'primary'}" data-ok>${ok}</button></footer></div></div>`;
+    $('#modal [data-x]').onclick = closeDialog;
+    $('#modal [data-ok]').onclick = () => { if (onOk() !== false) closeDialog(); };
+    ($('#modal input, #modal textarea') || $('#modal [data-ok]')).focus();
+  }
+  const closeDialog = () => ($('#modal').innerHTML = '');
+  const log = (what, obj) => audit.unshift([nowLabel(), 'gloria', what, obj]);
+  const json = obj => esc(JSON.stringify(obj, null, 2)).replace(/&quot;([^&]+)&quot;:/g, '<span class="k">"$1"</span>:').replace(/: &quot;([^&]*)&quot;/g, ': <span class="s">"$1"</span>');
+  const fmt = v => v ? v.replace('T', ' ').slice(5).replace('-', '/') : '';
+  function evState(e) { if (e.start && e.start > NOW) return 'upcoming'; if (e.end && e.end < NOW) return 'ended'; return 'running'; }
+
+  /* ---------- 概览 ---------- */
+  function home() {
+    const banner = (inMaint() ? `<div class="banner attn"><div class="b-text"><b>维护中</b><span>网关不向启动器返回服务器信息，启动器显示"服务器维护中"</span></div><button class="btn sm" data-go="server">去服务端页</button></div>` : '')
+      + (!bound() ? `<div class="banner crit"><div class="b-text"><b>还没有绑定服务端</b><span>网关没有服务器信息可以下发，启动器无法登录</span></div><button class="btn sm" data-go="server">去绑定</button></div>`
+        : online() && !pvfOk() ? `<div class="banner crit"><div class="b-text"><b>服务端 PVF 与当前版本 ${current().v} 不一致</b><span>网关拒绝登录</span></div><button class="btn sm" data-go="server">查看服务端</button></div>`
+        : !online() ? `<div class="banner crit"><div class="b-text"><b>服务端${HEALTH[health()][1]}</b><span>${health() === 'lost' ? `${server.addr} 连续 6 次连接失败` : '状态接口返回 401，授权 token 可能已失效'}</span></div><button class="btn sm" data-go="server">查看服务端</button></div>` : '');
+    const srv = !bound() ? ['crit', '未绑定', '在"服务端"页绑定'] : !online() ? ['crit', HEALTH[health()][1], server.addr] : ['ok', '健康', '在线 214'];
+    const running = events.filter(e => evState(e) === 'running').length;
+    return `
+      <div class="ph"><h1>概览</h1></div>
+      ${banner}
+      <section class="panel"><div class="stats">
+        <div class="stat ${srv[0]}"><span class="l">服务端</span><span class="v">${srv[1]}</span><span class="s">${srv[2]}</span></div>
+        <div class="stat ${inMaint() ? 'attn' : 'ok'}"><span class="l">当前状态</span><span class="v">${inMaint() ? '维护' : '开放'}</span><span class="s">${inMaint() ? '启动器无法登录' : '启动器可以登录'}</span></div>
+        <div class="stat"><span class="l">游戏版本</span><span class="v mono">${current().v}</span><span class="s">${current().at} 添加</span></div>
+        <div class="stat"><span class="l">启动器</span><span class="v mono">${launchers[0].v}</span><span class="s">${launchers[0].at} 添加</span></div>
+        <div class="stat"><span class="l">公告</span><span class="v">${notices.length}</span><span class="s">启动器全部显示</span></div>
+        <div class="stat"><span class="l">活动</span><span class="v">${running}</span><span class="s">进行中 · 共 ${events.length} 个</span></div>
+      </div></section>
+      <section class="panel"><div class="panel-head"><h2>最近操作</h2><div class="tools"><button class="linkbtn" data-go="audit">全部 ›</button></div></div>
+        ${audit.slice(0, 7).map(a => `<div class="feedrow"><time>${a[0]}</time><div>${a[2]} <span class="dim">${esc(a[3])}</span></div></div>`).join('')}
+      </section>`;
+  }
+
+  /* ---------- 公告：只能添加和删除 ---------- */
+  function noticeView() {
+    return `
+      <div class="ph"><h1>公告</h1><p>公告只能添加和删除，不能修改；写错了就删掉重新添加。这里列出的就是启动器正在显示的全部公告，新的在前。</p>
+        <div class="tools"><button class="btn primary" id="addNotice">＋ 添加新公告</button></div></div>
+      <section class="panel">
+        ${notices.length ? `<table class="ledger"><thead><tr><th>公告</th><th>发布时间</th><th class="act"></th></tr></thead><tbody>
+        ${notices.map((n, i) => `<tr class="${i >= 5 ? 'dimrow' : ''}"><td class="t"><b>${esc(n.title)}</b><small>${esc(n.body)}</small></td><td class="mono small nw">${n.at}</td><td class="act"><button class="linkbtn crit" data-del-notice="${n.id}">删除</button></td></tr>`).join('')}
+        </tbody></table>` : '<div class="empty-line">没有公告。启动器的公告列表显示"暂无公告"。</div>'}
+      </section>`;
+  }
+  function wireNotice() {
+    $('#addNotice').onclick = () => startFlow(noticeFlow());
+    $$('[data-del-notice]').forEach(b => (b.onclick = () => {
+      const n = notices.find(x => x.id === +b.dataset.delNotice);
+      dialog({ title: '删除这条公告？', body: `<p style="margin:0">「${esc(n.title)}」会立即从所有启动器消失，删除后不能恢复。</p>`, ok: '删除', danger: true,
+        onOk: () => { notices.splice(notices.indexOf(n), 1); log('删除公告', `「${n.title}」`); render(); toast('公告已删除'); } });
+    }));
+  }
+  function noticeFlow() {
+    const draft = { title: '', body: '' };
+    return {
+      title: '添加新公告',
+      view: () => `
+        <div class="ph"><h1>添加新公告</h1><p>发布后立即出现在所有启动器的公告列表最上方，之后不能修改，只能删除。</p></div>
+        <div class="grid g-main-side">
+          <section class="panel"><div class="panel-body form">
+            <div class="field"><label for="nT">标题 <span class="counter" id="cT">0/40</span></label><input class="input" id="nT" maxlength="60" placeholder="例如：11/12 例行维护"></div>
+            <div class="field"><label for="nB">内容 <span class="counter" id="cB">0/200</span></label><textarea class="input" id="nB" rows="5" maxlength="300" placeholder="纯文本，启动器点开公告时显示"></textarea><span class="hint">只支持纯文本，不支持图片和链接。</span></div>
+          </div>
+          <div class="panel-foot"><span class="grow"></span><button class="btn" data-page="notice">取消</button><button class="btn primary" id="nPub">发布</button></div></section>
+          <section class="panel"><div class="panel-head"><h2>启动器预览</h2></div><div class="panel-body" id="nPrev"></div></section>
+        </div>`,
+      wire: () => {
+        const upd = () => {
+          draft.title = $('#nT').value; draft.body = $('#nB').value;
+          $('#cT').textContent = `${draft.title.length}/40`; $('#cT').classList.toggle('over', draft.title.length > 40);
+          $('#cB').textContent = `${draft.body.length}/200`; $('#cB').classList.toggle('over', draft.body.length > 200);
+          const rows = [{ title: draft.title || '（标题）', at: '11/08' }, ...notices].slice(0, 5);
+          $('#nPrev').innerHTML = `<div class="lprev"><div class="cap"><span>启动器首页 · 公告列表</span><span>新公告在最上方</span></div>${rows.map((n, i) => `<div class="lrow" ${i === 0 ? 'style="border-color:rgba(217,182,106,.6)"' : ''}><span class="k n">公告</span><span>${esc(n.title)}</span><time>${n.at.slice(0, 5)}</time></div>`).join('')}
+            <div class="lslide" style="min-height:0"><h3 style="font-size:14px">${esc(draft.title) || '（标题）'}</h3><p style="white-space:pre-wrap">${esc(draft.body) || '（内容）'}</p></div></div>`;
+        };
+        $('#nT').oninput = upd; $('#nB').oninput = upd; upd(); $('#nT').focus();
+        $('#nPub').onclick = () => {
+          if (!draft.title.trim() || draft.title.length > 40) { $('#nT').classList.add('bad'); $('#nT').focus(); toast('标题不能为空，且不超过 40 字'); return; }
+          if (draft.body.length > 200) { toast('内容不超过 200 字'); return; }
+          dialog({ title: '发布这条公告？', body: `<p style="margin:0">「${esc(draft.title)}」将立即对所有玩家可见。<b>发布后不能修改</b>，只能删除。</p>`, ok: '发布',
+            onOk: () => { notices.unshift({ id: Date.now(), title: draft.title.trim(), body: draft.body.trim(), at: nowLabel(), by: 'gloria' }); log('添加公告', `「${draft.title.trim()}」`); go('notice'); toast('公告已发布'); } });
+        };
+      },
+    };
+  }
+
+  /* ---------- 活动：看板 ---------- */
+  function eventView() {
+    const col = (key, title, hint) => {
+      const list = events.filter(e => evState(e) === key).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+      return `<div class="col"><div class="col-head">${title}<span class="count">${list.length}</span><span class="hint">${hint}</span></div>
+        ${list.map(e => `<article class="card ${e.featured ? 'feat' : ''} ${key === 'ended' ? 'ended' : ''}"><div class="top"><b>${esc(e.title)}</b>${e.featured ? '<span class="chip accent">轮播</span>' : ''}</div>
+          ${e.summary ? `<p>${esc(e.summary)}</p>` : ''}<time>${e.start ? fmt(e.start) : '即日起'} → ${e.end ? fmt(e.end) : '长期'}</time>
+          <div class="acts"><button class="linkbtn" data-edit-ev="${e.id}">编辑</button><button class="linkbtn crit" data-del-ev="${e.id}">删除</button></div></article>`).join('') || '<div class="empty-line" style="padding:16px 4px">无</div>'}
+      </div>`;
+    };
+    return `
+      <div class="ph"><h1>活动</h1><p>按开始、结束时间自动归到对应列。进行中的活动显示在启动器，勾选"首页轮播"的进入轮播卡；已结束的不再显示，可以删除。</p>
+        <div class="tools"><button class="btn primary" id="addEvent">＋ 创建新活动</button></div></div>
+      <div class="board">${col('upcoming', '即将开始', '到时间自动显示')}${col('running', '进行中', '启动器正在显示')}${col('ended', '已结束', '启动器已隐藏')}</div>`;
+  }
+  function eventDialog(e) {
+    const isNew = !e;
+    e = e || { title: '', summary: '', start: '', end: '', featured: false };
+    dialog({
+      title: isNew ? '创建新活动' : '编辑活动', ok: isNew ? '创建' : '保存',
+      body: `<div class="form">
+        <div class="field"><label for="eT">名称</label><input class="input" id="eT" maxlength="40" value="${esc(e.title)}"></div>
+        <div class="field"><label for="eS">简介</label><textarea class="input" id="eS" rows="2" maxlength="80">${esc(e.summary)}</textarea><span class="hint">启动器轮播卡显示名称和简介。</span></div>
+        <div class="fgrid"><div class="field"><label for="eA">开始</label><input class="input" type="datetime-local" id="eA" value="${e.start}"><span class="hint">留空表示即日起</span></div>
+          <div class="field"><label for="eB">结束</label><input class="input" type="datetime-local" id="eB" value="${e.end}"><span class="hint">留空表示长期</span></div></div>
+        <label class="check"><input type="checkbox" id="eF" ${e.featured ? 'checked' : ''}><span>进入首页轮播<small class="faint" style="display:block">轮播最多显示 5 个，按开始时间排序</small></span></label>
+        <div class="field"><span class="err" id="eErr"></span></div></div>`,
+      onOk: () => {
+        const v = { title: $('#eT').value.trim(), summary: $('#eS').value.trim(), start: $('#eA').value, end: $('#eB').value, featured: $('#eF').checked };
+        if (!v.title) { $('#eErr').textContent = '请填写活动名称'; $('#eT').focus(); return false; }
+        if (v.start && v.end && v.end <= v.start) { $('#eErr').textContent = '结束时间必须晚于开始时间'; return false; }
+        if (isNew) { events.push({ id: Date.now(), ...v }); log('创建活动', `「${v.title}」`); } else { Object.assign(e, v); log('编辑活动', `「${v.title}」`); }
+        render(); toast(isNew ? '活动已创建' : '活动已保存');
+      },
+    });
+  }
+  function wireEvent() {
+    $('#addEvent').onclick = () => eventDialog(null);
+    $$('[data-edit-ev]').forEach(b => (b.onclick = () => eventDialog(events.find(e => e.id === +b.dataset.editEv))));
+    $$('[data-del-ev]').forEach(b => (b.onclick = () => {
+      const e = events.find(x => x.id === +b.dataset.delEv);
+      dialog({ title: '删除这个活动？', body: `<p style="margin:0">「${esc(e.title)}」${evState(e) === 'running' ? '会立即从启动器消失。' : '将被删除。'}删除后不能恢复。</p>`, ok: '删除', danger: true,
+        onOk: () => { events.splice(events.indexOf(e), 1); log('删除活动', `「${e.title}」`); render(); toast('活动已删除'); } });
+    }));
+  }
+
+  /* ---------- 版本：只能添加，最新一条有效 ---------- */
+  function relView() {
+    const isContent = S.relTab === 'content';
+    const list = isContent ? versions : launchers;
+    if (!list.some(x => x.v === S.relSel)) S.relSel = list[0].v;
+    const sel = list.find(x => x.v === S.relSel);
+    const table = isContent
+      ? `<table class="ledger"><thead><tr><th>版本</th><th>状态</th><th>文件</th><th>CDN 地址</th><th>添加</th></tr></thead><tbody>
+          ${versions.map((r, i) => `<tr class="clickable ${r.v === S.relSel ? 'sel' : ''} ${i ? 'dimrow' : ''}" data-rsel="${r.v}"><td class="mono">${r.v}</td><td>${i ? '<span class="chip">历史</span>' : '<span class="chip ok">当前有效</span>'}</td><td class="small nw">${r.files} · ${r.size}</td><td class="mono small nw">${r.cdn.replace('https://', '')}</td><td class="small faint nw">${r.at}</td></tr>`).join('')}</tbody></table>`
+      : `<table class="ledger"><thead><tr><th>版本</th><th>状态</th><th>安装包</th><th>添加</th></tr></thead><tbody>
+          ${launchers.map((r, i) => `<tr class="clickable ${r.v === S.relSel ? 'sel' : ''} ${i ? 'dimrow' : ''}" data-rsel="${r.v}"><td class="mono">${r.v}</td><td>${i ? '<span class="chip">历史</span>' : '<span class="chip ok">当前有效</span>'}</td><td class="small nw">${r.size}</td><td class="small faint nw">${r.at}</td></tr>`).join('')}</tbody></table>`;
+    const detail = isContent
+      ? `<div class="panel-head"><h2>${sel.v}</h2>${sel === versions[0] ? '<span class="chip ok">当前有效</span>' : '<span class="chip">历史</span>'}<div class="tools"><button class="linkbtn">下载版本文件</button></div></div>
+         <div class="panel-body form"><dl class="kv"><dt>CDN 地址</dt><dd class="mono">${sel.cdn}</dd><dt>文件</dt><dd>${sel.files} 个 · ${sel.size}</dd><dt>Script.pvf</dt><dd class="mono">${sel.pvf}</dd><dt>签名</dt><dd>${sel.sig}</dd><dt>添加</dt><dd>${sel.at}</dd></dl>
+         <div class="sub-title">更新内容（启动器"更新日志"页显示）</div>${changelogPreview(sel.v, 'client', sel.notes)}</div>`
+      : `<div class="panel-head"><h2>启动器 ${sel.v}</h2>${sel === launchers[0] ? '<span class="chip ok">当前有效</span>' : '<span class="chip">历史</span>'}</div>
+         <div class="panel-body form"><dl class="kv"><dt>安装包</dt><dd class="mono">${sel.url}</dd><dt>大小</dt><dd>${sel.size}</dd><dt>添加</dt><dd>${sel.at}</dd></dl>
+         <div class="sub-title">更新内容</div>${changelogPreview(sel.v, 'launcher', sel.notes)}</div>`;
+    return `
+      <div class="ph"><h1>版本</h1><p>版本只能添加，不能删除和修改，最新添加的一条就是有效版本。CDN 上的旧文件在添加新版本后手动删除，这里的记录保留，作为更新日志历史。</p>
+        <div class="tools"><div class="tabs"><button data-rtab="content" aria-pressed="${isContent}">游戏内容</button><button data-rtab="launcher" aria-pressed="${!isContent}">启动器</button></div>
+          <button class="btn primary" id="addVer">＋ 添加${isContent ? '游戏' : '启动器'}版本</button></div></div>
+      <div class="grid g-main-side"><section class="panel">${table}</section><section class="panel">${detail}</section></div>`;
+  }
+  function changelogPreview(v, kind, text) {
+    return `<div class="lpreview-log"><h3>${esc(v)}</h3><div class="dm"><span class="lchip ${kind}">${kind === 'client' ? '游戏' : '启动器'}</span><span class="mono">${esc(v)}</span></div>${text && text.trim() ? `<div class="notes">${esc(text)}</div>` : '<p style="margin:0;color:var(--l-muted);font-size:12px">（还没有填写更新内容）</p>'}</div>`;
+  }
+
+  function wireRel() {
+    $$('[data-rtab]').forEach(b => (b.onclick = () => { S.relTab = b.dataset.rtab; S.relSel = null; render(); }));
+    $$('[data-rsel]').forEach(r => (r.onclick = () => { S.relSel = r.dataset.rsel; render(); }));
+    $('#addVer').onclick = () => startFlow(S.relTab === 'content' ? contentFlow() : launcherFlow());
+  }
+
+  function steps(names, at) { return `<div class="wizard">${names.map((n, i) => `<span class="${i < at ? 'done' : i === at ? 'on' : ''}"><i>${i < at ? '✓' : i + 1}</i>${n}</span>`).join('')}</div>`; }
+
+  function contentFlow() {
+    const f = { step: 0, file: null, notes: '', confirms: [false, false, false] };
+    const NAMES = ['上传版本文件', '填写更新内容', '确认并添加'];
+    return {
+      title: '添加游戏版本',
+      view: () => {
+        const cur = current();
+        if (f.step === 0) return `
+          <div class="ph"><h1>添加游戏版本</h1><p>先用发布工具把新版本上传到 CDN 并生成版本文件，再把版本文件添加到这里。版本号从版本文件读取，不需要手填。</p></div>
+          ${steps(NAMES, 0)}
+          <section class="panel"><div class="panel-body form">
+            ${f.file ? `<div class="checks">
+                <div class="ok"><i>✓</i><span>版本文件格式正确：<b class="mono">content-${f.file.v}.json</b></span></div>
+                <div class="ok"><i>✓</i><span>签名有效（${f.file.sig}）</span></div>
+                <div class="ok"><i>✓</i><span>版本号 <b class="mono">${f.file.v}</b> 大于当前有效版本 <span class="mono">${cur.v}</span></span></div>
+                <div class="ok"><i>✓</i><span>抽查 CDN 上 3 个文件均可下载</span></div></div>
+              <dl class="kv"><dt>版本号</dt><dd class="mono">${f.file.v}</dd><dt>CDN 地址</dt><dd class="mono">${f.file.cdn}</dd><dt>文件</dt><dd>${f.file.files} 个 · ${f.file.size}</dd><dt>Script.pvf</dt><dd class="mono">${f.file.pvf}</dd>
+                <dt>相对 ${cur.v}</dt><dd>新增或变更 ${f.file.added} 个（玩家需下载 ${f.file.addedSize}）；不再使用 ${f.file.unused} 个（${f.file.unusedSize}）</dd></dl>
+              <button class="linkbtn" id="reFile" style="justify-self:start">换一个文件</button>`
+            : `<div class="drop"><b>拖入版本文件，或点击选择</b><span>发布工具生成的 content-x.y.z.json（含 CDN 地址、文件列表与签名）</span><button class="btn" id="pick">选择文件（原型：载入示例 0.2.14）</button></div>`}
+          </div><div class="panel-foot"><span class="grow"></span><button class="btn" data-page="rel">取消</button><button class="btn primary" id="next" ${f.file ? '' : 'disabled'}>下一步</button></div></section>`;
+        if (f.step === 1) return `
+          <div class="ph"><h1>添加游戏版本 ${f.file.v}</h1><p>更新内容随版本一起保存，玩家在启动器的"更新日志"页看到。添加后不能修改。</p></div>
+          ${steps(NAMES, 1)}
+          <div class="grid g-main-side"><section class="panel"><div class="panel-body form">
+            <div class="field"><label for="vNotes">更新内容 <span class="counter" id="cNotes"></span></label><textarea class="input" id="vNotes" rows="14" placeholder="直接输入，换行和空行会原样显示在启动器里。例如：&#10;&#10;【新增】&#10;掉落活动支持按地下城配置倍率。&#10;&#10;【修复】&#10;- 循环任务中队员无法绑定任务进度">${esc(f.notes)}</textarea><span class="hint">纯文本，按输入原样显示；不支持图片和链接。</span></div>
+          </div><div class="panel-foot"><span class="grow"></span><button class="btn" id="back">上一步</button><button class="btn primary" id="next">下一步</button></div></section>
+          <section class="panel"><div class="panel-head"><h2>启动器预览</h2></div><div class="panel-body" id="lp"></div></section></div>`;
+        return `
+          <div class="ph"><h1>添加游戏版本 ${f.file.v}</h1><p>添加后 ${f.file.v} 立即成为有效版本，所有玩家下次打开启动器都会被要求更新。</p></div>
+          ${steps(NAMES, 2)}
+          <div class="grid g-main-side"><section class="panel"><div class="panel-head"><h2>请确认已按顺序完成</h2></div><div class="panel-body form">
+            ${inMaint() ? '<div class="banner ok" style="padding:8px 12px"><div class="b-text small"><b>当前处于维护中</b></div></div>' : '<div class="banner attn" style="padding:8px 12px"><div class="b-text small"><b>当前不是维护状态。</b>建议先在"服务端"页切换为维护，再更新服务端和版本。</div></div>'}
+            ${['已切换为维护（"服务端"页）', `游戏服务端已更新为与 ${f.file.v} 对应的版本`, `${f.file.v} 的文件已全部上传到 CDN`].map((t, i) => `<label class="check"><input type="checkbox" data-cf="${i}" ${f.confirms[i] ? 'checked' : ''}><span>${t}</span></label>`).join('')}
+            <dl class="kv"><dt>当前有效</dt><dd class="mono">${current().v} → <b>${f.file.v}</b></dd><dt>玩家需下载</dt><dd>${f.file.addedSize}</dd></dl>
+          </div><div class="panel-foot"><span class="grow">添加后：启动服务端 → 结束维护 → 删除 CDN 上不再使用的旧文件</span><button class="btn" id="back">上一步</button><button class="btn primary" id="add" ${f.confirms.every(Boolean) ? '' : 'disabled'}>添加 ${f.file.v}</button></div></section>
+          <section class="panel"><div class="panel-head"><h2>更新内容</h2></div><div class="panel-body">${changelogPreview(f.file.v, 'client', f.notes)}</div></section></div>`;
+      },
+      wire: () => {
+        $('#pick') && ($('#pick').onclick = () => { f.file = SAMPLE_CONTENT; render(); });
+        $('#reFile') && ($('#reFile').onclick = () => { f.file = null; render(); });
+        $('#back') && ($('#back').onclick = () => { readNotes(); f.step--; render(); });
+        const readNotes = () => { if ($('#vNotes')) f.notes = $('#vNotes').value; };
+        if (f.step === 1) {
+          const upd = () => { readNotes(); $('#cNotes').textContent = `${f.notes.length} 字`; $('#lp').innerHTML = changelogPreview(f.file.v, 'client', f.notes); };
+          $('#vNotes').oninput = upd; upd(); $('#vNotes').focus();
+        }
+        $('#next') && ($('#next').onclick = () => {
+          if (f.step === 1) { readNotes(); if (!f.notes.trim()) { toast('请填写更新内容'); $('#vNotes').focus(); return; } }
+          f.step++; render();
+        });
+        $$('[data-cf]').forEach(c => (c.onchange = () => { f.confirms[+c.dataset.cf] = c.checked; $('#add').disabled = !f.confirms.every(Boolean); }));
+        $('#add') && ($('#add').onclick = () => {
+          const v = f.file;
+          versions.unshift({ v: v.v, at: nowLabel(), by: 'gloria', files: v.files, size: v.size, cdn: v.cdn, pvf: v.pvf, sig: v.sig, notes: f.notes.trim() });
+          log('添加游戏版本', v.v); S.relTab = 'content'; S.relSel = v.v; go('rel');
+          dialog({ title: `${v.v} 已成为有效版本`, ok: '知道了', wide: true,
+            body: `<p style="margin:0">接下来：启动游戏服务端，确认可以正常进入游戏后，在"服务端"页切换为开放。</p><p style="margin:0">然后可以删除 CDN 上 <b>${v.unused} 个</b>不再使用的旧文件（${v.unusedSize}）。只删这份清单里的文件，其余文件新版本仍在使用。</p><pre class="json">objects/3e/90a51c…\nobjects/7a/105d3e…\nobjects/c0/41b2e9…\n… 共 ${v.unused} 个</pre><button class="btn sm" style="justify-self:start" onclick="this.textContent='已复制'">复制清单</button>`,
+            onOk: () => {} });
+        });
+      },
+    };
+  }
+
+  function launcherFlow() {
+    const f = { file: null, notes: '' };
+    return {
+      title: '添加启动器版本',
+      view: () => `
+        <div class="ph"><h1>添加启动器版本</h1><p>先把新启动器安装包上传到 CDN，再把它的配置文件添加到这里。版本号从配置文件读取。添加后所有启动器下次启动会下载新版本。</p></div>
+        <div class="grid g-main-side"><section class="panel"><div class="panel-body form">
+          ${f.file ? `<div class="checks"><div class="ok"><i>✓</i><span>配置文件格式正确，签名有效（${f.file.sig}）</span></div><div class="ok"><i>✓</i><span>版本号 <b class="mono">${f.file.v}</b> 大于当前有效版本 <span class="mono">${launchers[0].v}</span></span></div><div class="ok"><i>✓</i><span>CDN 上的安装包可以下载，sha256 一致</span></div></div>
+              <dl class="kv"><dt>版本号</dt><dd class="mono">${f.file.v}</dd><dt>安装包</dt><dd class="mono">${f.file.url}</dd><dt>大小</dt><dd>${f.file.size}</dd><dt>sha256</dt><dd class="mono">${f.file.sha}</dd></dl>
+              <div class="field"><label for="ln">更新内容</label><textarea class="input" id="ln" rows="6" placeholder="直接输入，按原样显示">${esc(f.notes)}</textarea></div>`
+            : `<div class="drop"><b>拖入启动器配置文件，或点击选择</b><span>启动器 CI 生成的 launcher-x.y.z.json（含安装包地址、sha256 与签名）</span><button class="btn" id="pick">选择文件（原型：载入示例 1.4.1）</button></div>`}
+        </div><div class="panel-foot"><span class="grow">${f.file ? '添加后删除 CDN 上的旧安装包即可' : ''}</span><button class="btn" data-page="rel">取消</button><button class="btn primary" id="add" ${f.file ? '' : 'disabled'}>添加${f.file ? ' ' + f.file.v : ''}</button></div></section>
+        <section class="panel"><div class="panel-head"><h2>写入后的启动器配置</h2></div><div class="panel-body"><pre class="json" id="lj">${json(f.file ? { version: f.file.v, url: f.file.url, sha256: f.file.sha } : { version: launchers[0].v, url: launchers[0].url })}</pre><p class="note" style="margin-top:8px">启动器启动时从网关读取，版本号大于自身时下载更新。</p></div></section></div>`,
+      wire: () => {
+        $('#pick') && ($('#pick').onclick = () => { S.relTab = 'launcher'; f.file = SAMPLE_LAUNCHER; render(); });
+        const upd = () => { f.notes = $('#ln').value; };
+        if (f.file) { $('#ln').oninput = upd; }
+        $('#add').onclick = () => {
+          if (!f.file) return; upd();
+          dialog({ title: `添加启动器 ${f.file.v}？`, body: '<p style="margin:0">所有旧版本启动器必须更新并重启后才能登录。添加后不能撤回，只能再添加更高的版本。</p>', ok: '添加',
+            onOk: () => { launchers.unshift({ v: f.file.v, at: nowLabel(), by: 'gloria', url: f.file.url, size: f.file.size, notes: f.notes.trim() }); log('添加启动器版本', f.file.v); S.relTab = 'launcher'; S.relSel = f.file.v; go('rel'); toast(`启动器 ${f.file.v} 已成为有效版本`); } });
+        };
+      },
+    };
+  }
+
+  /* ---------- 服务端：绑定后才有维护开关和状态列表 ---------- */
+  function serverView() {
+    if (!bound()) return `
+      <div class="ph"><h1>服务端</h1><p>先绑定游戏服务端。绑定后网关按约定调用它的状态接口，取得版本、端口等信息；启动器启动时从网关获取，决定如何启动游戏。</p></div>
+      <section class="panel bind"><div class="panel-head"><h2>绑定服务端</h2></div><div class="panel-body form">
+        <div class="field"><label for="bN">服务器名称</label><input class="input" id="bN" maxlength="20" placeholder="后台里显示的名字"><span class="hint">只在后台显示，用来区分是哪台服务器</span></div>
+        <div class="field"><label for="bA">地址</label><input class="input mono" id="bA" placeholder="10.0.0.12:8090 或 game.example.com"><span class="hint">IP:端口或域名，网关会访问 <span class="mono">/internal/v1/status</span></span></div>
+        <div class="field"><label for="bT">授权 token</label><input class="input mono" id="bT" type="password" placeholder="在服务端配置里生成"><span class="hint">只保存在网关，后台不再显示明文</span></div>
+        <div id="bRes"></div>
+      </div><div class="panel-foot"><span class="grow"></span><button class="btn" id="bTest">连接并验证</button><button class="btn primary" id="bOk" disabled>绑定</button></div></section>`;
+    const on = inMaint();
+    const h = health(), up = h === 'ok';
+    const reason = { invalid: '状态接口返回 401：授权 token 无效或已被服务端更换', lost: '连接被拒绝，已连续 6 次失败' }[h];
+    const stale = v => up ? v : `<span class="faint">${v}</span>`;
+    const rows = [
+      ['地址', `<span class="mono">${esc(server.addr)}</span>`],
+      ['授权 token', `<span class="mono">${server.token}</span>`],
+      ['版本', stale(`<span class="mono">${server.version}</span>`)],
+      ['状态', `<span class="pill ${HEALTH[h][0]}"><i></i>${HEALTH[h][1]}</span> <span class="faint small" style="margin-left:8px">${up ? '6 秒前响应' : `${reason}；灰色为 21:39:52 最后一次成功时的值`}</span>`],
+      ['PVF', up ? `${pvfOk() ? '' : `<span class="warn-tip" tabindex="0" data-tip="服务端 PVF sha256：${serverPvf()}&#10;客户端 ${current().v} PVF sha256：${current().pvf}&#10;PVF 不一致，请检查">${svg('warn')}</span>`}<span class="mono">${serverPvf()}</span>` : '<span class="faint">—</span>'],
+      ['在线人数', up ? '214' : '<span class="faint">—</span>'],
+      ['频道端口', stale('<span class="mono">203.0.113.7:7001</span>')],
+      ['游戏端口', stale('<span class="mono">10010, 10011, 10100</span>')],
+      ['后台路径', stale('<span class="mono">http://10.0.0.12:7080/gm/</span>')],
+      ['登录接口', stale('<span class="mono">/api/launcher/v1</span>')],
+    ];
+    return `
+      <div class="ph"><h1>服务端</h1></div>
+      <section class="panel"><div class="panel-head"><h2>${esc(server.name)}</h2><span class="pill ${on ? 'crit' : 'ok'}"><i></i>${on ? '维护' : '开放'}</span>
+          <div class="tools"><button class="switch" id="sw" role="switch" aria-checked="${!on}" aria-label="开放或维护"><span class="track"><span class="knob"></span></span></button></div></div>
+        <dl class="kvlist">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+        <div class="panel-foot"><span class="grow"></span><button class="btn sm" id="sRefresh">立即刷新</button><button class="btn sm danger" id="sUnbind">更换绑定</button></div>
+      </section>`;
+  }
+
+  function wireServer() {
+    if (!bound()) {
+      $('#bTest').onclick = () => {
+        const n = $('#bN').value.trim(), a = $('#bA').value.trim(), t = $('#bT').value.trim();
+        if (!n || !a || !t) { $('#bRes').innerHTML = '<div class="checks"><div class="bad"><i>✕</i><span>请填写服务器名称、地址和授权 token</span></div></div>'; $('#bOk').disabled = true; return; }
+        const fail = t.length < 6;
+        $('#bRes').innerHTML = `<div class="checks"><div class="ok"><i>✓</i><span>${esc(a)} 可以连接</span></div>
+          ${fail ? '<div class="bad"><i>✕</i><span>授权失败：服务端返回 401，请检查 token</span></div>' : `<div class="ok"><i>✓</i><span>授权通过</span></div><div class="ok"><i>✓</i><span>状态接口返回合法，服务端版本 ${server.version}</span></div>`}</div>`;
+        $('#bOk').disabled = fail;
+      };
+      ['bN', 'bA', 'bT'].forEach(id => ($('#' + id).oninput = () => { $('#bOk').disabled = true; $('#bRes').innerHTML = ''; }));
+      $('#bOk').onclick = () => { server.name = $('#bN').value.trim(); server.addr = $('#bA').value.trim(); server.boundAt = nowLabel(); S.scene = S.maint ? 'maint' : 'normal'; log('绑定服务端', `${server.name}（${server.addr}）`); render(); toast(`已绑定 ${server.name}`); };
+      return;
+    }
+    // 切换必须二次确认，确认前开关不动。
+    $('#sw').onclick = () => {
+      const toMaint = !inMaint();
+      dialog(toMaint
+        ? { title: '切换为维护？', danger: true, ok: '确定切换为维护',
+            body: '<p style="margin:0">网关会<b>立即停止</b>向启动器返回服务器信息，所有玩家都无法登录，启动器显示"服务器维护中"。</p><p style="margin:0" class="dim">已经在游戏里的玩家不受影响。</p>',
+            onOk: () => { S.maint = true; log('切换为维护', ''); render(); toast('已切换为维护'); } }
+        : { title: '切换为开放？', danger: true, ok: '确定切换为开放',
+            body: `<p style="margin:0">网关会<b>立即恢复</b>向启动器返回服务器信息，玩家可以登录。</p><p style="margin:0" class="dim">请确认服务端已经更新完毕并能正常进入游戏${up() ? '' : '；当前服务端状态为<b style="color:var(--crit)">' + HEALTH[health()][1] + '</b>'}。</p>`,
+            onOk: () => { S.maint = false; if (S.scene === 'maint') S.scene = 'normal'; log('切换为开放', ''); render(); toast('已切换为开放'); } });
+    };
+    $('#sRefresh').onclick = () => toast(online() ? '已刷新 · 82 ms' : health() === 'invalid' ? '刷新失败：服务端返回 401' : `刷新失败：${server.addr} 连接被拒绝`);
+    $('#sUnbind').onclick = () => dialog({ title: `解除绑定 ${esc(server.name)}？`, body: `<p style="margin:0">解除后在重新绑定之前，网关没有服务器信息可以返回，<b>所有玩家都无法登录</b>。通常只在更换服务器时这样做。</p>`, ok: '解除绑定', danger: true,
+      onOk: () => { S.scene = 'unbound'; log('解除服务端绑定', `${server.name}（${server.addr}）`); render(); toast('已解除绑定'); } });
+  }
+
+  /* ---------- 操作记录 ---------- */
+  function auditView() {
+    return `
+      <div class="ph"><h1>操作记录</h1><p>所有改变玩家可见内容的操作都会记录，不可删除。</p></div>
+      <section class="panel"><table class="ledger"><thead><tr><th>时间</th><th>操作</th><th>对象</th></tr></thead><tbody>
+        ${audit.map(a => `<tr><td class="mono small nw">${a[0]}</td><td>${a[2]}</td><td class="dim">${esc(a[3])}</td></tr>`).join('')}
+      </tbody></table></section>`;
+  }
+
+  const VIEW = { home, notice: noticeView, event: eventView, rel: relView, server: serverView, audit: auditView };
+  const WIRE = { notice: wireNotice, event: wireEvent, rel: wireRel, server: wireServer };
+
+  document.addEventListener('click', e => {
+    const p = e.target.closest('[data-page],[data-go]');
+    if (p) { go(p.dataset.page || p.dataset.go); return; }
+    const s = e.target.closest('[data-scene]');
+    if (s) { S.scene = s.dataset.scene; S.maint = S.scene === 'maint'; S.flow = null; render(); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDialog(); });
+  $('#theme').onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; };
+  render();
+})();
+</script>
+</body>
+</html>
