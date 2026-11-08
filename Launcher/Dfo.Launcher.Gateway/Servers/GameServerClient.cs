@@ -74,11 +74,15 @@ public sealed class GameServerClient
         }
         catch (HttpRequestException exception) when (IsConnectedButNotHttp(exception.HttpRequestError))
         {
-            return ServerProbeResult.NotAServer("对方回应的不是 HTTP：" + exception.Message);
+            return ServerProbeResult.NotAServer(DescribeFailure(exception.HttpRequestError));
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        catch (HttpRequestException exception)
         {
-            return ServerProbeResult.Unreachable(exception.Message);
+            return ServerProbeResult.Unreachable(DescribeFailure(exception.HttpRequestError));
+        }
+        catch (IOException)
+        {
+            return ServerProbeResult.Unreachable(DescribeFailure(HttpRequestError.Unknown));
         }
     }
 
@@ -88,6 +92,19 @@ public sealed class GameServerClient
     /// 对方中途断开（<see cref="HttpRequestError.ResponseEnded"/>）与无法归类的错误仍判为失联。
     /// TLS 握手失败也算"能连上但不是约定的服务"：多半是对 http 端口用了 https，或证书不对。
     /// </summary>
+    /// <summary>探测失败原因的中文分类，后台"状态"一行原样显示；不透出 .NET 的英文异常文本。</summary>
+    public static string DescribeFailure(HttpRequestError error) => error switch
+    {
+        HttpRequestError.ConnectionError => "无法连接",
+        HttpRequestError.NameResolutionError => "域名解析失败",
+        HttpRequestError.ResponseEnded => "对方未返回响应就断开",
+        HttpRequestError.InvalidResponse or HttpRequestError.HttpProtocolError => "对方回应的不是 HTTP",
+        HttpRequestError.SecureConnectionError => "TLS 握手失败",
+        HttpRequestError.VersionNegotiationError => "HTTP 版本协商失败",
+        HttpRequestError.ConfigurationLimitExceeded => "响应超出限制",
+        _ => "网络错误",
+    };
+
     public static bool IsConnectedButNotHttp(HttpRequestError error) => error is
         HttpRequestError.InvalidResponse
         or HttpRequestError.HttpProtocolError
