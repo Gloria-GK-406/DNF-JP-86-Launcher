@@ -5,19 +5,25 @@ using Microsoft.Extensions.FileProviders.Physical;
 
 namespace Dfo.Launcher.Mocks;
 
-/// <summary>CDN 收到的一次请求。<paramref name="Range"/> 为请求的 <c>Range</c> 头，没有时为 null。</summary>
-public sealed record MockCdnRequest(string Method, string Path, string? Range, int StatusCode, DateTimeOffset ReceivedAt);
+/// <summary>
+/// CDN 收到的一次请求。<paramref name="Range"/> 为请求的 <c>Range</c> 头，没有时为 null。
+/// <paramref name="StatusCode"/> 在响应开始发送时填上；为 null 表示还没有开始响应（仍在处理，或连接在响应前就断了）。
+/// <paramref name="ReceivedAt"/> 是请求到达的时间。
+/// </summary>
+public sealed record MockCdnRequest(string Method, string Path, string? Range, int? StatusCode, DateTimeOffset ReceivedAt);
 
 /// <summary>
 /// mock CDN：把一个目录（通常是发布工具的输出目录）当静态文件托管，支持 Range；
 /// 删除目录里的文件即可模拟 404。记录每个请求的路径、Range 头与状态码。
+/// 请求一到达就记一条（顺序即到达顺序），状态码在响应开始时补到同一条上，
+/// 所以按记录断言请求顺序或条数时，不受响应体何时写完、连接何时被对方放弃的影响。
 /// </summary>
 public sealed class MockCdn : IAsyncDisposable
 {
     public const string RequestsPath = "/mock/requests";
 
     private readonly object gate = new();
-    private readonly List<MockCdnRequest> requests = [];
+    private readonly List<Entry> requests = [];
     private WebApplication? app;
     private PhysicalFileProvider? fileProvider;
 
@@ -39,7 +45,7 @@ public sealed class MockCdn : IAsyncDisposable
         {
             lock (this.gate)
             {
-                return [.. this.requests];
+                return [.. this.requests.Select(entry => entry.ToRecord())];
             }
         }
     }
@@ -123,23 +129,40 @@ public sealed class MockCdn : IAsyncDisposable
             return;
         }
 
-        try
+        var range = context.Request.Headers.Range.ToString();
+        var entry = new Entry(
+            context.Request.Method,
+            context.Request.Path.Value ?? string.Empty,
+            range.Length == 0 ? null : range,
+            DateTimeOffset.UtcNow);
+        lock (this.gate)
         {
-            await next(context).ConfigureAwait(false);
+            this.requests.Add(entry);
         }
-        finally
+
+        // 响应头发出之前补状态码：调用方收到响应头时，记录里已经有它。
+        context.Response.OnStarting(() =>
         {
-            var range = context.Request.Headers.Range.ToString();
-            var entry = new MockCdnRequest(
-                context.Request.Method,
-                context.Request.Path.Value ?? string.Empty,
-                range.Length == 0 ? null : range,
-                context.Response.StatusCode,
-                DateTimeOffset.UtcNow);
-            lock (this.gate)
-            {
-                this.requests.Add(entry);
-            }
+            this.Complete(entry, context.Response.StatusCode);
+            return Task.CompletedTask;
+        });
+
+        await next(context).ConfigureAwait(false);
+    }
+
+    private void Complete(Entry entry, int statusCode)
+    {
+        lock (this.gate)
+        {
+            entry.StatusCode = statusCode;
         }
+    }
+
+    /// <summary>可变的记录项，只在 <see cref="gate"/> 内读写；对外给 <see cref="MockCdnRequest"/> 快照。</summary>
+    private sealed class Entry(string method, string path, string? range, DateTimeOffset receivedAt)
+    {
+        public int? StatusCode { get; set; }
+
+        public MockCdnRequest ToRecord() => new(method, path, range, this.StatusCode, receivedAt);
     }
 }

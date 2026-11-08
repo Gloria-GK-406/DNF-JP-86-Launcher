@@ -142,7 +142,7 @@ public sealed class MockGameServerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var session = await login.Content.ReadFromJsonAsync<LoginResponse>(ContractJson.Options);
         Assert.False(string.IsNullOrEmpty(session!.MId));
-        Assert.False(string.IsNullOrEmpty(session.Ticket));
+        Assert.Matches("^[0-9A-F]{32}$", session.Ticket);
         Assert.InRange(session.ExpiresAtUtc, before.AddSeconds(175), DateTimeOffset.UtcNow.AddSeconds(185));
         Assert.Equal(new ChannelEndpoint("203.0.113.7", 7101), session.Channel);
 

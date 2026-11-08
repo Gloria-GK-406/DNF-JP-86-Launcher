@@ -79,11 +79,22 @@ public sealed class ContentPublisher
             ReleaseOutput.EnsureAbsent(unusedPath);
         }
 
-        var sources = SourceScanner.Scan(options.Source, protect);
+        // 启动器保留区与 protect 叠加：网关和启动器都拒绝列出保留路径的版本文件，这里不让它们进入。
+        var sources = SourceScanner.Scan(options.Source, protect, skipLauncherReserved: true);
         if (sources.Count == 0)
         {
             throw new ReleaseToolException($"源目录中没有可发布的文件：{options.Source}");
         }
+
+        var createdAt = TruncateToSeconds(this.timeProvider.GetUtcNow());
+
+        // 读文件、写对象之前先按共享规则检查路径与 objectBase：不合格就不留下任何产物，也不打开设备名之类的路径。
+        EnsureValid(BuildManifest(
+            version,
+            createdAt,
+            objectBase,
+            protect,
+            sources.Select(source => new ManifestFile { Path = source.RelativePath, Size = 0, Sha256 = PlaceholderSha256 }).ToList()));
 
         var store = new ObjectStore(options.Output);
         var files = new List<ManifestFile>(sources.Count);
@@ -105,15 +116,8 @@ public sealed class ContentPublisher
             files.Add(new ManifestFile { Path = source.RelativePath, Size = size, Sha256 = sha256, Zsize = stored.Zsize });
         }
 
-        var manifest = new ContentManifest
-        {
-            Schema = ContentManifest.CurrentSchema,
-            Version = version.ToString(),
-            CreatedAt = TruncateToSeconds(this.timeProvider.GetUtcNow()),
-            ObjectBase = objectBase,
-            Files = files,
-            Protect = [.. protect.Patterns],
-        };
+        var manifest = BuildManifest(version, createdAt, objectBase, protect, files);
+        EnsureValid(manifest);
         var signed = signer.Sign(JsonSerializer.Serialize(manifest, ContractJson.Options));
         ReleaseOutput.WriteNewText(manifestPath, signed);
 
@@ -161,6 +165,40 @@ public sealed class ContentPublisher
             .Order(StringComparer.Ordinal)
             .ToList();
         return new ContentDiff(previous.Version, changed, download, removed, unused);
+    }
+
+    /// <summary>预检阶段还没有算哈希时占位用的 sha256（只为满足结构规则，不写进任何产物）。</summary>
+    private static readonly string PlaceholderSha256 = new('0', 64);
+
+    private static ContentManifest BuildManifest(
+        ReleaseVersion version,
+        DateTimeOffset createdAt,
+        string objectBase,
+        ProtectMatcher protect,
+        IReadOnlyList<ManifestFile> files) =>
+        new()
+        {
+            Schema = ContentManifest.CurrentSchema,
+            Version = version.ToString(),
+            CreatedAt = createdAt,
+            ObjectBase = objectBase,
+            Files = files,
+            Protect = [.. protect.Patterns],
+        };
+
+    /// <summary>
+    /// 用网关与启动器共用的 <see cref="ContentManifestRules.Validate"/> 检查版本文件：两端会拒绝的版本文件，
+    /// 发布工具就不生成，避免发出去才在网关预检时被拦下。
+    /// </summary>
+    private static void EnsureValid(ContentManifest manifest)
+    {
+        var errors = ContentManifestRules.Validate(manifest);
+        if (errors.Count > 0)
+        {
+            throw new ReleaseToolException(
+                "版本文件不符合网关与启动器的共用规则，已停止发布：" + Environment.NewLine
+                + string.Join(Environment.NewLine, errors.Select(error => "  - " + error)));
+        }
     }
 
     /// <summary>protect 模式非法属于命令行用法错误。</summary>

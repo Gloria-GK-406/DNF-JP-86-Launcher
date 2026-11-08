@@ -13,7 +13,14 @@ public sealed record SourceFile(string RelativePath, string FullPath);
 /// </summary>
 public static class SourceScanner
 {
-    public static IReadOnlyList<SourceFile> Scan(string root, ProtectMatcher? protect = null)
+    /// <param name="root">源目录。</param>
+    /// <param name="protect">命中的文件不列出，命中的整个目录（以 <c>/**</c> 结尾的模式）不遍历。</param>
+    /// <param name="skipLauncherReserved">
+    /// 为 true 时，<see cref="ContentManifestRules.IsLauncherReserved"/> 命中的路径（<c>.dnfupdate/</c>、<c>launcher/</c>、
+    /// 根目录的 <c>DfoLauncher.exe</c> 与 <c>Launcher.*</c> 本地文件）与 protect 一样跳过；目录整体不遍历。
+    /// 发布游戏内容时用；打包启动器目录时不用。
+    /// </param>
+    public static IReadOnlyList<SourceFile> Scan(string root, ProtectMatcher? protect = null, bool skipLauncherReserved = false)
     {
         var rootInfo = new DirectoryInfo(root);
         if (!rootInfo.Exists)
@@ -22,12 +29,12 @@ public static class SourceScanner
         }
 
         var files = new List<SourceFile>();
-        Walk(rootInfo, string.Empty, protect, files);
+        Walk(rootInfo, string.Empty, new ScanFilter(protect, skipLauncherReserved), files);
         files.Sort((left, right) => string.CompareOrdinal(left.RelativePath, right.RelativePath));
         return files;
     }
 
-    private static void Walk(DirectoryInfo directory, string prefix, ProtectMatcher? protect, List<SourceFile> files)
+    private static void Walk(DirectoryInfo directory, string prefix, ScanFilter filter, List<SourceFile> files)
     {
         foreach (var entry in directory.EnumerateFileSystemInfos())
         {
@@ -39,17 +46,17 @@ public static class SourceScanner
             var relativePath = prefix + entry.Name;
             if (entry is DirectoryInfo child)
             {
-                if (protect is not null && protect.IsProtectedDirectory(relativePath))
+                if (filter.SkipsDirectory(relativePath))
                 {
                     continue;
                 }
 
                 RejectReparsePoint(entry);
-                Walk(child, relativePath + "/", protect, files);
+                Walk(child, relativePath + "/", filter, files);
             }
             else
             {
-                if (protect is not null && protect.IsProtected(relativePath))
+                if (filter.SkipsFile(relativePath))
                 {
                     continue;
                 }
@@ -58,6 +65,18 @@ public static class SourceScanner
                 files.Add(new SourceFile(relativePath, entry.FullName));
             }
         }
+    }
+
+    private sealed record ScanFilter(ProtectMatcher? Protect, bool SkipLauncherReserved)
+    {
+        // 保留区的两个目录只在根下：IsLauncherReserved 看的是路径的第一段，目录路径本身就是那一段。
+        public bool SkipsDirectory(string relativePath) =>
+            (this.Protect is not null && this.Protect.IsProtectedDirectory(relativePath))
+            || (this.SkipLauncherReserved && ContentManifestRules.IsLauncherReserved(relativePath));
+
+        public bool SkipsFile(string relativePath) =>
+            (this.Protect is not null && this.Protect.IsProtected(relativePath))
+            || (this.SkipLauncherReserved && ContentManifestRules.IsLauncherReserved(relativePath));
     }
 
     private static void RejectReparsePoint(FileSystemInfo entry)

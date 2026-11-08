@@ -86,8 +86,41 @@ public sealed class MockCdnTests : IAsyncLifetime
         using var after = await this.client.GetAsync(ObjectPath);
 
         Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
-        Assert.Equal([200, 404], this.cdn.Requests.Select(request => request.StatusCode));
+        Assert.Equal(new int?[] { 200, 404 }, this.cdn.Requests.Select(request => request.StatusCode));
         Assert.All(this.cdn.Requests, request => Assert.Null(request.Range));
+    }
+
+    [Fact]
+    public async Task RequestsAreRecordedInArrivalOrderWhileStillInProgress()
+    {
+        // 32 MiB 远大于本机套接字与 Kestrel 的缓冲：客户端不读响应体时，服务端写不完，第一个请求一直处理中。
+        const string LargePath = "objects/la/large";
+        using (var stream = new FileStream(this.root.WriteFile(LargePath, []), FileMode.Open))
+        {
+            stream.SetLength(32L * 1024 * 1024);
+        }
+
+        using var slow = new HttpRequestMessage(HttpMethod.Get, LargePath);
+        slow.Headers.Range = new RangeHeaderValue(4096, null);
+        using var slowResponse = await this.client.SendAsync(slow, HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.PartialContent, slowResponse.StatusCode);
+
+        // 收到响应头时，第一个请求已经有记录，状态码也已补上，尽管它的响应体还没写完。
+        var first = Assert.Single(this.cdn.Requests);
+        Assert.Equal("/" + LargePath, first.Path);
+        Assert.Equal("bytes=4096-", first.Range);
+        Assert.Equal(206, first.StatusCode);
+
+        using (var fast = await this.client.GetAsync(ObjectPath))
+        {
+            Assert.Equal(HttpStatusCode.OK, fast.StatusCode);
+        }
+
+        // 后到、先完成的请求排在后面：顺序是到达顺序，不是完成顺序。
+        Assert.Equal(
+            new[] { ("/" + LargePath, (int?)206), ("/" + ObjectPath, (int?)200) },
+            this.cdn.Requests.Select(request => (request.Path, request.StatusCode)));
+        Assert.True(this.cdn.Requests[0].ReceivedAt <= this.cdn.Requests[1].ReceivedAt);
     }
 
     [Fact]

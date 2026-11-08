@@ -333,7 +333,8 @@ public sealed class MockGameServer : IAsyncDisposable
             return (StatusCodes.Status401Unauthorized, new ApiError("invalid_credentials", "账号或密码错误。"));
         }
 
-        var ticket = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        // 与真实服务端一致：32 位大写十六进制（A21 启动参数只接受这种形式）。
+        var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         return (StatusCodes.Status200OK, new LoginResponse(
             account.MId,
             ticket,

@@ -78,6 +78,121 @@ public sealed class ContentPublisherTests
     }
 
     [Fact]
+    public void LauncherReservedPathsAreSkippedEvenWhenProtectDoesNotCoverThem()
+    {
+        using var workspace = new ReleaseWorkspace();
+        workspace.CreateClient();
+        WriteReservedFiles(workspace);
+
+        // 显式 protect 整体替换默认值，默认里的 launcher/**、.dnfupdate/**、Launcher.ini 不再生效；保留区照样跳过。
+        var result = workspace.Run(workspace.ContentArgs("1.0", "--protect", "screenshot/**"));
+
+        Assert.True(result.ExitCode == 0, result.Stderr);
+        var manifest = workspace.ReadContentManifest("1.0");
+        Assert.Equal(
+            new[]
+            {
+                "DNF.exe", "ImagePacks2/deep.ini.user", "ImagePacks2/sprite_a.NPK", "ImagePacks2/sub/sprite_b.NPK", "Script.pvf",
+                "data/DfoLauncher.exe", "data/launcher/keep.dat", "empty.dat", "user.ini.user", "中文/说明.txt",
+            },
+            manifest.Files.Select(file => file.Path));
+        Assert.Empty(ContentManifestRules.Validate(manifest));
+        foreach (var reserved in ReservedFiles)
+        {
+            var sha256 = ReleaseWorkspace.Sha256(File.ReadAllBytes(Path.Combine(workspace.Client, reserved)));
+            Assert.False(File.Exists(workspace.ObjectPath(sha256)), reserved);
+        }
+    }
+
+    [Fact]
+    public void LauncherReservedPathsAreSkippedWithDefaultProtect()
+    {
+        using var workspace = new ReleaseWorkspace();
+        workspace.CreateClient();
+        WriteReservedFiles(workspace);
+
+        var result = workspace.Run(workspace.ContentArgs("1.0"));
+
+        Assert.True(result.ExitCode == 0, result.Stderr);
+        var manifest = workspace.ReadContentManifest("1.0");
+        Assert.DoesNotContain(manifest.Files, file => ContentManifestRules.IsLauncherReserved(file.Path));
+        Assert.NotNull(manifest.FindFile("data/DfoLauncher.exe"));
+        Assert.NotNull(manifest.FindFile("data/launcher/keep.dat"));
+    }
+
+    [Fact]
+    public void LinkInsideLauncherDirectoryIsNotTraversed()
+    {
+        using var workspace = new ReleaseWorkspace();
+        workspace.CreateClient();
+        var target = workspace.PathOf("elsewhere");
+        ReleaseWorkspace.WriteFile(target, "secret.txt", Encoding.UTF8.GetBytes("secret"));
+        ReleaseWorkspace.CreateDirectoryLink(Path.Combine(workspace.Client, "launcher", "linked"), target);
+
+        var result = workspace.Run(workspace.ContentArgs("1.0", "--protect", "screenshot/**"));
+
+        Assert.True(result.ExitCode == 0, result.Stderr);
+        Assert.DoesNotContain(workspace.ReadContentManifest("1.0").Files, file => file.Path.Contains("secret", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("CON.txt")]
+    [InlineData("ImagePacks2/nul.NPK")]
+    [InlineData("data/LAUNCH~1.INI")]
+    public void InvalidFileNameIsRejectedWithoutWritingAnything(string relative)
+    {
+        using var workspace = new ReleaseWorkspace();
+        workspace.CreateClient();
+
+        // 设备名在旧版 Windows 上用普通路径会打开设备，所以用 \\?\ 前缀创建和删除。
+        var fullPath = @"\\?\" + Path.GetFullPath(Path.Combine(workspace.Client, relative.Replace('/', Path.DirectorySeparatorChar)));
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllBytes(fullPath, [1, 2, 3]);
+        try
+        {
+            var result = workspace.Run(workspace.ContentArgs("1.0"));
+
+            Assert.Equal(ReleaseToolCli.Failure, result.ExitCode);
+            Assert.Contains("共用规则", result.Stderr, StringComparison.Ordinal);
+            Assert.Contains(relative, result.Stderr, StringComparison.Ordinal);
+            Assert.False(Directory.Exists(workspace.Cdn));
+        }
+        finally
+        {
+            File.Delete(fullPath);
+        }
+    }
+
+    [Fact]
+    public void PlainHttpObjectBaseOutsideLoopbackIsRejectedWithoutWritingAnything()
+    {
+        using var workspace = new ReleaseWorkspace();
+        workspace.CreateClient();
+
+        var result = workspace.Run(
+            "content", "--source", workspace.Client, "--version", "1.0", "--key", workspace.KeyPath,
+            "--out", workspace.Cdn, "--object-base", "http://cdn.example.com/objects/");
+
+        Assert.Equal(ReleaseToolCli.Failure, result.ExitCode);
+        Assert.Contains("objectBase", result.Stderr, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(workspace.Cdn));
+    }
+
+    [Fact]
+    public void PlainHttpLoopbackObjectBaseIsAccepted()
+    {
+        using var workspace = new ReleaseWorkspace();
+        workspace.CreateClient();
+
+        var result = workspace.Run(
+            "content", "--source", workspace.Client, "--version", "1.0", "--key", workspace.KeyPath,
+            "--out", workspace.Cdn, "--object-base", "http://127.0.0.1:18081/objects/");
+
+        Assert.True(result.ExitCode == 0, result.Stderr);
+        Assert.Equal("http://127.0.0.1:18081/objects/", workspace.ReadContentManifest("1.0").ObjectBase);
+    }
+
+    [Fact]
     public void RepublishingSkipsExistingObjects()
     {
         using var workspace = new ReleaseWorkspace();
@@ -327,6 +442,24 @@ public sealed class ContentPublisherTests
         Assert.False(ObjectStore.IsWorthCompressing(100, 96));
         Assert.False(ObjectStore.IsWorthCompressing(0, 0));
         Assert.True(ObjectStore.IsWorthCompressing(long.MaxValue / 100, (long.MaxValue / 100) - (long.MaxValue / 1000)));
+    }
+
+    /// <summary>根目录下属于启动器的文件与目录（大小写各异），以及子目录里同名、不属于保留区的文件。</summary>
+    private static readonly string[] ReservedFiles =
+    [
+        "DfoLauncher.exe", "LAUNCHER.INI", "Launcher.settings.json", "launcher.Preferences.json",
+        "launcher/app-1.0.0/Dfo.Launcher.exe", "Launcher/current.json", ".dnfupdate/installed.json", ".DNFUPDATE/applying.json",
+    ];
+
+    private static void WriteReservedFiles(ReleaseWorkspace workspace)
+    {
+        foreach (var path in ReservedFiles)
+        {
+            ReleaseWorkspace.WriteFile(workspace.Client, path, ReleaseWorkspace.Random(64));
+        }
+
+        ReleaseWorkspace.WriteFile(workspace.Client, "data/DfoLauncher.exe", ReleaseWorkspace.Random(64));
+        ReleaseWorkspace.WriteFile(workspace.Client, "data/launcher/keep.dat", ReleaseWorkspace.Random(64));
     }
 
     private static ContentPublishOptions Options(ReleaseWorkspace workspace, string version) =>

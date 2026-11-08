@@ -32,6 +32,36 @@ public sealed class MockCliTests
     }
 
     [Fact]
+    public async Task GameServerTokenCanComeFromEnvironment()
+    {
+        var (exitCode, _) = await RunUntilListeningAsync(
+            ["gameserver", "--port", "0", "--pvf", Pvf],
+            async http =>
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, GameServerRoutes.Status);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "env-t0k");
+                using var response = await http.SendAsync(request);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            },
+            name => name == MockCli.TokenEnvironmentVariable ? "env-t0k" : null);
+
+        Assert.Equal(0, exitCode);
+    }
+
+    [Fact]
+    public async Task GameServerWithoutTokenOrEnvironmentIsUsageError()
+    {
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var exitCode = await MockCli.RunAsync(
+            ["gameserver", "--port", "0", "--pvf", Pvf], stdout, stderr, CancellationToken.None, _ => null);
+
+        Assert.Equal(2, exitCode);
+        Assert.Contains(MockCli.TokenEnvironmentVariable, stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task CdnPrintsAddressAndServesRoot()
     {
         using var root = new TempDirectory("dfo-mockcli-tests");
@@ -63,12 +93,15 @@ public sealed class MockCliTests
         Assert.Contains("用法", stderr.ToString(), StringComparison.Ordinal);
     }
 
-    private static async Task<(int ExitCode, Uri BaseUri)> RunUntilListeningAsync(string[] args, Func<HttpClient, Task> probe)
+    private static async Task<(int ExitCode, Uri BaseUri)> RunUntilListeningAsync(
+        string[] args,
+        Func<HttpClient, Task> probe,
+        Func<string, string?>? environment = null)
     {
         var output = new StringWriter();
         var stdout = TextWriter.Synchronized(output);
         using var stop = new CancellationTokenSource();
-        var run = MockCli.RunAsync(args, stdout, TextWriter.Null, stop.Token);
+        var run = MockCli.RunAsync(args, stdout, TextWriter.Null, stop.Token, environment ?? (_ => null));
         try
         {
             var deadline = DateTime.UtcNow.AddSeconds(20);

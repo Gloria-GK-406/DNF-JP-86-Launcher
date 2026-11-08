@@ -5,21 +5,33 @@ namespace Dfo.Launcher.Mocks;
 
 /// <summary>
 /// 独立运行的命令行：
-/// <c>gameserver --port &lt;p&gt; --token &lt;t&gt; --pvf &lt;sha256&gt; [--channel-host &lt;h&gt;] [--channel-port &lt;p&gt;]</c>，
+/// <c>gameserver --port &lt;p&gt; [--token &lt;t&gt;] --pvf &lt;sha256&gt; [--channel-host &lt;h&gt;] [--channel-port &lt;p&gt;]</c>，
 /// <c>cdn --port &lt;p&gt; --root &lt;目录&gt;</c>。启动后打印 <c>listening: http://127.0.0.1:xxxx</c>，运行到取消为止。
+/// 没有 <c>--token</c> 时从环境变量 <see cref="TokenEnvironmentVariable"/> 读取：命令行能被本机任何进程读到，环境变量不能。
 /// </summary>
 public static class MockCli
 {
+    /// <summary>gameserver 的 token 来源（未给 <c>--token</c> 时）。</summary>
+    public const string TokenEnvironmentVariable = "DFO_MOCK_SERVER_TOKEN";
+
     public const string Usage = """
         用法：
-          Dfo.Launcher.Mocks gameserver --port <p> --token <t> --pvf <sha256> [--channel-host <h>] [--channel-port <p>]
+          Dfo.Launcher.Mocks gameserver --port <p> [--token <t>] --pvf <sha256> [--channel-host <h>] [--channel-port <p>]
           Dfo.Launcher.Mocks cdn --port <p> --root <目录>
+        gameserver 未给 --token 时读环境变量 DFO_MOCK_SERVER_TOKEN（推荐，命令行能被其他进程读到）。
         --port 为 0 时随机分配端口。启动后打印 listening: <地址>，按 Ctrl+C 停止。
         """;
 
+    /// <param name="getEnvironmentVariable">读环境变量，缺省为 <see cref="Environment.GetEnvironmentVariable(string)"/>；测试可注入。</param>
     /// <returns>0 正常停止；2 参数错误。</returns>
-    public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, CancellationToken stop)
+    public static async Task<int> RunAsync(
+        string[] args,
+        TextWriter stdout,
+        TextWriter stderr,
+        CancellationToken stop,
+        Func<string, string?>? getEnvironmentVariable = null)
     {
+        getEnvironmentVariable ??= Environment.GetEnvironmentVariable;
         if (args.Length == 0)
         {
             await stderr.WriteLineAsync(Usage).ConfigureAwait(false);
@@ -48,7 +60,7 @@ public static class MockCli
                     var server = await MockGameServer.StartAsync(new MockGameServerOptions
                     {
                         Port = Port(options, "port"),
-                        Token = Required(options, "token"),
+                        Token = Token(options, getEnvironmentVariable),
                         PvfSha256 = Required(options, "pvf"),
                         Channel = new ChannelEndpoint(
                             options.GetValueOrDefault("channel-host", "127.0.0.1"),
@@ -118,6 +130,19 @@ public static class MockCli
         options.TryGetValue(name, out var value) && value.Length > 0
             ? value
             : throw new FormatException($"缺少 --{name}。");
+
+    private static string Token(Dictionary<string, string> options, Func<string, string?> getEnvironmentVariable)
+    {
+        if (options.ContainsKey("token"))
+        {
+            return Required(options, "token");
+        }
+
+        var value = getEnvironmentVariable(TokenEnvironmentVariable);
+        return string.IsNullOrEmpty(value)
+            ? throw new FormatException($"缺少 --token，环境变量 {TokenEnvironmentVariable} 也没有设置。")
+            : value;
+    }
 
     private static int Port(Dictionary<string, string> options, string name)
     {

@@ -12,6 +12,15 @@
 
 Launcher/为登录器与测试；Tool/PvfProxy是历史TCP中转/启动工具，不是正式登录器。
 
+## 本地e2e环境
+
+Windows PowerShell 5.1下一条命令准备并启动网关、mock CDN、mock游戏服务端与装好旧版本的游戏目录（产物、测试密钥和密码只在`artifacts/e2e/`）：
+
+    powershell -ExecutionPolicy Bypass -File Tool/e2e/Start-LocalEnvironment.ps1 -Clean
+    powershell -ExecutionPolicy Bypass -File Tool/e2e/Stop-LocalEnvironment.ps1
+
+参数、端口与操作函数（`Tool/e2e/lib/E2eApi.ps1`）见[e2e验收流程](Document/LauncherV2-E2E.md)。
+
 ## 界面结构
 
 设计见[启动器V2设计稿](Document/LauncherV2-Design.md)与[交互原型](Document/prototype/launcher-v2.html)。
