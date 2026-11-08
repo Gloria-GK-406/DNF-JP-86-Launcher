@@ -223,9 +223,9 @@ internal sealed class SelfUpdateScenario : IAsyncDisposable
     public static SortedDictionary<string, string> Expected(IReadOnlyDictionary<string, byte[]> files) =>
         new(files.ToDictionary(pair => pair.Key, pair => GameFixture.Sha256(pair.Value)), StringComparer.Ordinal);
 
-    /// <summary>CDN 收到的对启动器安装包的请求。</summary>
-    public IReadOnlyList<MockCdnRequest> PackageRequests() =>
-        [.. this.cdn.Requests.Where(request => request.Path.StartsWith("/launcher/", StringComparison.Ordinal))];
+    /// <summary>发往 CDN 的对启动器安装包的请求，按发出顺序（客户端侧记录，见 <see cref="CdnHandler.Sent"/>）。</summary>
+    public IReadOnlyList<CdnRequest> PackageRequests() =>
+        [.. this.Handler.Sent.Where(request => request.Path.StartsWith("/launcher/", StringComparison.Ordinal))];
 
     public async ValueTask DisposeAsync()
     {

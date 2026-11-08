@@ -69,7 +69,14 @@ public static class InstallState
     /// <summary>
     /// 读取全部未提交的应用记录。没有时返回 <see cref="PendingApply.None"/>；文件被占用等 IO 错误照常抛出。
     /// </summary>
-    public static PendingApply ReadPending(string gameDirectory)
+    public static PendingApply ReadPending(string gameDirectory) => ReadPending(gameDirectory, installedVersion: null);
+
+    /// <summary>
+    /// 读取未提交的应用记录，忽略版本号不大于 <paramref name="installedVersion"/> 的记录。
+    /// 提交时总会清除全部记录，而网关的有效版本只增不减，所以这类记录只可能是提交后清除失败的残留；
+    /// 顺带再尝试删除一次，删不掉就留着，下次照样忽略。<paramref name="installedVersion"/> 为 null 时不忽略任何记录。
+    /// </summary>
+    public static PendingApply ReadPending(string gameDirectory, string? installedVersion)
     {
         var directory = GetDirectory(gameDirectory);
         if (!Directory.Exists(directory))
@@ -77,6 +84,7 @@ public static class InstallState
             return PendingApply.None;
         }
 
+        ReleaseVersion? installed = installedVersion is not null && ReleaseVersion.TryParse(installedVersion, out var parsed) ? parsed : null;
         var manifests = new List<InstalledContent>();
         var corrupt = false;
         foreach (var path in Directory.EnumerateFiles(directory).Where(path => IsPendingName(Path.GetFileName(path))).Order(StringComparer.Ordinal))
@@ -91,13 +99,17 @@ public static class InstallState
                 continue;
             }
 
-            if (Parse(json) is { } manifest)
+            if (Parse(json) is not { } manifest)
             {
-                manifests.Add(manifest);
+                corrupt = true;
+            }
+            else if (installed is not null && ReleaseVersion.Parse(manifest.Version) <= installed)
+            {
+                TryDelete(path);
             }
             else
             {
-                corrupt = true;
+                manifests.Add(manifest);
             }
         }
 
@@ -139,7 +151,10 @@ public static class InstallState
         WriteAtomic(path, manifestJson);
     }
 
-    /// <summary>删除全部未提交的应用记录（提交后调用）。删不掉的留着：版本与已安装相同的记录不影响检查。</summary>
+    /// <summary>
+    /// 删除全部未提交的应用记录（提交后调用）。删不掉的留着：它们的版本不大于已安装版本，
+    /// 检查时被 <see cref="ReadPending(string, string?)"/> 忽略并再删一次。
+    /// </summary>
     public static void ClearPending(string gameDirectory)
     {
         var directory = GetDirectory(gameDirectory);
@@ -229,7 +244,7 @@ public static class InstallState
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // 残留的临时文件不影响正确性，下次写入换新名字。
+            // 残留的临时文件不影响正确性，下次写入换新名字；残留的过期记录下次检查时再删。
         }
     }
 }

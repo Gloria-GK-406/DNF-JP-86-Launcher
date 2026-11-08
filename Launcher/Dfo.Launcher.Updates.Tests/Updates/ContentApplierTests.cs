@@ -143,14 +143,26 @@ public sealed class ContentApplierTests : IDisposable
         var (plan, _, _) = await this.PrepareAsync();
         this.game.WriteFile("screenshot/shot.png", [1, 2, 3]);
         this.game.WriteFile("launcher/app/Dfo.Launcher.exe", [4, 5, 6]);
+        this.game.WriteFile("Launcher.settings.json", [7]);
+        this.game.WriteFile("Launcher.preferences.json", [8]);
         var evil = new ManifestFile { Path = "Launcher.ini", Size = Exe.Length, Sha256 = GameFixture.Sha256(Exe) };
         this.Stage(evil, Exe);
+        var evilSettings = new ManifestFile { Path = "launcher.SETTINGS.json", Size = NpkB.Length, Sha256 = GameFixture.Sha256(NpkB) };
 
         // 检查器不会产生这样的计划；手工构造一份，验证应用器自己再防一次。
         var tampered = plan with
         {
-            Downloads = [.. plan.Downloads, new PlannedDownload(evil, new Uri("https://cdn.example.com/x"), evil.Size)],
-            Deletes = [.. plan.Deletes, "config/user.cfg", "Launcher.ini", "screenshot/shot.png", "launcher/app/Dfo.Launcher.exe", ".dnfupdate/installed.json", "DNF.exe"],
+            Downloads =
+            [
+                .. plan.Downloads,
+                new PlannedDownload(evil, new Uri("https://cdn.example.com/x"), evil.Size),
+                new PlannedDownload(evilSettings, new Uri("https://cdn.example.com/y"), evilSettings.Size),
+            ],
+            Deletes =
+            [
+                .. plan.Deletes, "config/user.cfg", "Launcher.ini", "screenshot/shot.png", "launcher/app/Dfo.Launcher.exe",
+                ".dnfupdate/installed.json", "DNF.exe", "LAUNCHER.PREFERENCES.JSON", "Launcher.settings.json",
+            ],
         };
 
         var result = await ApplyAsync(new ContentApplier(new StubProbe()), this.game.GameDirectory, tampered);
@@ -160,6 +172,8 @@ public sealed class ContentApplierTests : IDisposable
         Assert.Equal(GameFixture.Bytes("cfg v1"), File.ReadAllBytes(this.game.PathOf("config/user.cfg")));
         Assert.Equal([1, 2, 3], File.ReadAllBytes(this.game.PathOf("screenshot/shot.png")));
         Assert.Equal([4, 5, 6], File.ReadAllBytes(this.game.PathOf("launcher/app/Dfo.Launcher.exe")));
+        Assert.Equal([7], File.ReadAllBytes(this.game.PathOf("Launcher.settings.json")));
+        Assert.Equal([8], File.ReadAllBytes(this.game.PathOf("Launcher.preferences.json")));
 
         // 新版本仍列出的文件不会因为出现在删除集合里而被删。
         Assert.Equal(Exe, File.ReadAllBytes(this.game.PathOf("DNF.exe")));

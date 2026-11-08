@@ -129,6 +129,12 @@ public sealed class ContentManifestRulesTests
     [InlineData("launcher/app-1.0.0/Dfo.Launcher.exe")]
     [InlineData("Launcher/current.json")]
     [InlineData("DfoLauncher.exe")]
+    [InlineData("Launcher.ini")]
+    [InlineData("launcher.INI")]
+    [InlineData("Launcher.settings.json")]
+    [InlineData("LAUNCHER.SETTINGS.JSON")]
+    [InlineData("Launcher.preferences.json")]
+    [InlineData("launcher.Preferences.Json")]
     [InlineData("COM¹")]
     [InlineData("data/LPT³.txt")]
     [InlineData("CONIN$")]
@@ -139,6 +145,38 @@ public sealed class ContentManifestRulesTests
     [InlineData("launcher.dat")]
     [InlineData("ImagePacks2/launcher/x.NPK")]
     [InlineData("sub/DfoLauncher.exe")]
+    [InlineData("sub/Launcher.ini")]
+    [InlineData("config/Launcher.settings.json")]
+    [InlineData("data/Launcher.preferences.json")]
+    [InlineData("Launcher.ini.bak")]
+    [InlineData("Launcher.settings.json.bak")]
+    [InlineData("Launcher.preferences.json.old")]
+    [InlineData("Launcher.settings.jsonx")]
     public void SimilarButNotReservedPathsAreAllowed(string path) =>
         Assert.True(ContentManifestRules.IsSafeRelativePath(path));
+
+    [Theory]
+    [InlineData(".dnfupdate/installed.json", true)]
+    [InlineData("Launcher.ini", true)]
+    [InlineData("LAUNCHER.SETTINGS.JSON", true)]
+    [InlineData("Launcher.preferences.json", true)]
+    [InlineData("sub/Launcher.preferences.json", false)]
+    [InlineData("Launcher.preferences.json.bak", false)]
+    public void LauncherReservedIsCaseInsensitiveAndOnlyAtTheRoot(string path, bool expected) =>
+        Assert.Equal(expected, ContentManifestRules.IsLauncherReserved(path));
+
+    [Theory]
+    [InlineData("Launcher.settings.json")]
+    [InlineData("launcher.preferences.json")]
+    [InlineData("LAUNCHER.INI")]
+    public void ManifestListingLauncherLocalFilesIsRejected(string path)
+    {
+        // protect 不包含它们也一样拒绝：不依赖签名版本文件里的 protect。
+        var manifest = Manifest() with { Files = [File("Script.pvf"), File(path)], Protect = [] };
+
+        var error = Assert.Single(ContentManifestRules.Validate(manifest));
+
+        Assert.Contains(path, error, StringComparison.Ordinal);
+        Assert.Contains("启动器", error, StringComparison.Ordinal);
+    }
 }

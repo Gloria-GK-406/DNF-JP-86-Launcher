@@ -33,6 +33,30 @@ public sealed class ConfirmStartupTests
     }
 
     [Fact]
+    public async Task ConfirmRemovesLeftoverBootstrapperTemporaries()
+    {
+        await using var scenario = await SelfUpdateScenario.StartAsync();
+        var bootstrapper = File.ReadAllBytes(scenario.BootstrapperPath);
+        scenario.WriteFile("DfoLauncher.exe.0123456789abcdef0123456789abcdef.tmp", SelfUpdateScenario.Bytes("half"));
+        File.SetAttributes(
+            scenario.WriteFile("DFOLAUNCHER.EXE.x.TMP", SelfUpdateScenario.Bytes("readonly")),
+            FileAttributes.ReadOnly);
+        scenario.WriteFile("DfoLauncher.exe.bak", SelfUpdateScenario.Bytes("keep"));
+        scenario.WriteFile("DfoLauncher.exe.tmp", SelfUpdateScenario.Bytes("keep"));
+        scenario.WriteFile("other.exe.1.tmp", SelfUpdateScenario.Bytes("keep"));
+        scenario.WriteFile("sub/DfoLauncher.exe.1.tmp", SelfUpdateScenario.Bytes("keep"));
+
+        var confirmation = scenario.CreateUpdater().ConfirmStartup();
+
+        Assert.Equal(LauncherStartupConfirmStatus.Confirmed, confirmation.Status);
+        Assert.Equal(
+            ["DfoLauncher.exe", "DfoLauncher.exe.bak", "DfoLauncher.exe.tmp", "other.exe.1.tmp"],
+            Directory.EnumerateFiles(scenario.GameDirectory).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.True(File.Exists(scenario.PathOf("sub/DfoLauncher.exe.1.tmp")));
+        Assert.Equal(bootstrapper, File.ReadAllBytes(scenario.BootstrapperPath));
+    }
+
+    [Fact]
     public async Task ConfirmWithoutChangesDoesNotRewritePointer()
     {
         await using var scenario = await SelfUpdateScenario.StartAsync();

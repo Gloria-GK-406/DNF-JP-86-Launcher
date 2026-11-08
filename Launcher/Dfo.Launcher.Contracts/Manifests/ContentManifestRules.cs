@@ -22,6 +22,11 @@ public static class ContentManifestRules
          "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³", "CONIN$", "CONOUT$"],
         StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>游戏目录根下属于启动器的单个文件（忽略大小写）：引导器，以及启动器的本地配置、设置与偏好（可能保存了记住的密码）。</summary>
+    private static readonly HashSet<string> LauncherRootFiles = new(
+        ["DfoLauncher.exe", "Launcher.ini", "Launcher.settings.json", "Launcher.preferences.json"],
+        StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// 校验结构，返回全部不满足的规则（中文说明）；全部满足时为空列表。规则：
     /// <list type="bullet">
@@ -29,7 +34,8 @@ public static class ContentManifestRules
     /// <item><c>objectBase</c> 合法（<see cref="IsAllowedObjectBase"/>）；</item>
     /// <item><c>protect</c> 模式合法；</item>
     /// <item><c>files</c> 非空、没有空元素；</item>
-    /// <item>每个条目：路径合法（<see cref="IsSafeRelativePath"/>）、不命中 <c>protect</c>、与前面的条目不重复（忽略大小写），
+    /// <item>每个条目：路径不属于启动器区域（<see cref="IsLauncherReserved"/>）且合法（<see cref="IsSafeRelativePath"/>）、
+    /// 不命中 <c>protect</c>、与前面的条目不重复（忽略大小写），
     /// sha256 为 64 位十六进制，<c>size ≥ 0</c>，<c>zsize</c> 为空或大于 0。</item>
     /// </list>
     /// </summary>
@@ -81,7 +87,11 @@ public static class ContentManifestRules
                 continue;
             }
 
-            if (!IsSafeRelativePath(file.Path))
+            if (file.Path is not null && IsLauncherReserved(file.Path))
+            {
+                messages.Add($"{at} 的路径“{file.Path}”属于启动器自己的区域（.dnfupdate/、launcher/、DfoLauncher.exe、Launcher.ini、Launcher.settings.json、Launcher.preferences.json），版本文件不能列出。");
+            }
+            else if (!IsSafeRelativePath(file.Path))
             {
                 messages.Add($"{at} 的路径“{file.Path}”越界或不合法（必须是以 / 分隔的相对路径，不能含 \\、:、非法文件名字符、空段、. 或 ..）。");
             }
@@ -154,15 +164,17 @@ public static class ContentManifestRules
     }
 
     /// <summary>
-    /// 启动器自己的区域（<c>.dnfupdate/</c>、<c>launcher/</c>、引导器 <c>DfoLauncher.exe</c>）永远不属于游戏内容：
+    /// 启动器自己的区域永远不属于游戏内容：<c>.dnfupdate/</c>、<c>launcher/</c>，以及游戏目录根下的引导器 <c>DfoLauncher.exe</c>、
+    /// <c>Launcher.ini</c>、<c>Launcher.settings.json</c>、<c>Launcher.preferences.json</c>（都忽略大小写）。
     /// 版本文件不能列出它们，按旧列表删除时也不会碰到它们，不依赖签名版本文件里的 <c>protect</c>。
     /// </summary>
     public static bool IsLauncherReserved(string path)
     {
+        ArgumentNullException.ThrowIfNull(path);
         var first = path.Split('/')[0];
         return string.Equals(first, ".dnfupdate", StringComparison.OrdinalIgnoreCase)
             || string.Equals(first, "launcher", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(path, "DfoLauncher.exe", StringComparison.OrdinalIgnoreCase);
+            || LauncherRootFiles.Contains(path);
     }
 
     /// <summary>64 位十六进制（大小写均可；比较时忽略大小写）。</summary>

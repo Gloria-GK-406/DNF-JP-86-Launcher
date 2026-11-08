@@ -84,7 +84,46 @@ public sealed class BootstrapDecisionTests : IDisposable
         Assert.Equal(BootstrapReason.Recovered, result.Reason);
         Assert.Equal("1.10.0", result.Version);
         Assert.True(result.PointerWritten);
-        Assert.Equal(new CurrentPointer("1.10.0", null, true, 0), this.ReadPointer());
+
+        // 有多个版本：最高版本按未确认启动（本次计 1 次），次高版本作回退目标。
+        Assert.Equal(new CurrentPointer("1.10.0", "1.9.0", false, 1), this.ReadPointer());
+    }
+
+    [Fact]
+    public void RecoveryWithOneVersionIsConfirmed()
+    {
+        this.Install("1.0.0");
+        Directory.CreateDirectory(LauncherLayout.GetAppDirectory(this.GameDirectory, "2.0.0"));
+
+        var result = this.Decide();
+
+        Assert.Equal(BootstrapReason.Recovered, result.Reason);
+        Assert.Equal("1.0.0", result.Version);
+        Assert.Equal(new CurrentPointer("1.0.0", null, true, 0), this.ReadPointer());
+    }
+
+    [Fact]
+    public void RecoveredHighestVersionStillRollsBackWhenItNeverConfirms()
+    {
+        this.Install("1.0.0");
+        this.Install("1.1.0");
+        this.game.WriteFile("launcher/current.json", [0x7B]);
+
+        var recovered = this.Decide();
+        Assert.Equal(BootstrapReason.Recovered, recovered.Reason);
+        Assert.Equal("1.1.0", recovered.Version);
+        Assert.Equal(new CurrentPointer("1.1.0", "1.0.0", false, 1), this.ReadPointer());
+
+        var second = this.Decide();
+        Assert.Equal(BootstrapReason.Unconfirmed, second.Reason);
+        Assert.Equal("1.1.0", second.Version);
+        Assert.Equal(new CurrentPointer("1.1.0", "1.0.0", false, 2), this.ReadPointer());
+
+        // 与正常更新一样，最高版本共启动 2 次仍未确认，第 3 次回退。
+        var third = this.Decide();
+        Assert.Equal(BootstrapReason.RolledBack, third.Reason);
+        Assert.Equal("1.0.0", third.Version);
+        Assert.Equal(new CurrentPointer("1.0.0", null, true, 0), this.ReadPointer());
     }
 
     [Theory]
@@ -103,7 +142,7 @@ public sealed class BootstrapDecisionTests : IDisposable
 
         Assert.Equal(BootstrapReason.Recovered, result.Reason);
         Assert.Equal("1.1.0", result.Version);
-        Assert.Equal(new CurrentPointer("1.1.0", null, true, 0), this.ReadPointer());
+        Assert.Equal(new CurrentPointer("1.1.0", "1.0.0", false, 1), this.ReadPointer());
     }
 
     [Fact]

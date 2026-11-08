@@ -25,7 +25,8 @@ public sealed class ContentRepairPlanner
 
     /// <param name="pending">
     /// 未提交的应用记录（<see cref="InstallState.ReadPending"/>）：与 <paramref name="installed"/> 一样当作旧列表，
-    /// 其中有、目标版本没有的文件也进入删除集合。
+    /// 其中有、目标版本没有的文件也进入删除集合；只来自记录的路径记入 <see cref="ContentUpdatePlan.RecordOnlyDeletes"/>，
+    /// 应用时哈希相符才删除。
     /// </param>
     public async Task<ContentUpdatePlan> PlanAsync(
         string gameDirectory,
@@ -81,15 +82,15 @@ public sealed class ContentRepairPlanner
         }
 
         progress?.Report(new RepairScanProgress(scannedFiles, files.Count, scannedBytes, totalBytes, null));
+        var (deletes, recordOnlyDeletes) = ContentDiff.PlanDeletes(installed, pending, target.Manifest, gameDirectory);
         return new ContentUpdatePlan
         {
             InstalledVersion = installed?.Version,
             TargetVersion = target.Version,
             Target = target,
             Downloads = downloads,
-            Deletes = [.. (installed is null ? pending : [installed, .. pending])
-                .SelectMany(source => ContentDiff.RemovedPaths(source, target.Manifest, gameDirectory))
-                .Distinct(StringComparer.OrdinalIgnoreCase)],
+            Deletes = deletes,
+            RecordOnlyDeletes = recordOnlyDeletes,
             PvfMismatch = pvfMismatch,
             IsRepair = true,
         };

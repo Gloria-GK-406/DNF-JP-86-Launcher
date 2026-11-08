@@ -32,6 +32,13 @@ public sealed class PathGuardTests : IDisposable
         ["protected"] = node => SetPath(node, "Launcher.ini"),
         ["protected-directory"] = node => SetPath(node, ".dnfupdate/installed.json"),
         ["protected-trailing-dot"] = node => SetPath(node, "Launcher.ini."),
+        ["launcher-settings"] = node => SetPath(node, "Launcher.settings.json"),
+        ["launcher-preferences"] = node => SetPath(node, "LAUNCHER.PREFERENCES.JSON"),
+        ["launcher-ini-unprotected"] = node =>
+        {
+            SetPath(node, "launcher.ini");
+            node["protect"] = new JsonArray();
+        },
         ["duplicate-case"] = node => node["files"]!.AsArray().Add(new JsonObject
         {
             ["path"] = "dnf.EXE",

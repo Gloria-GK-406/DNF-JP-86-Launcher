@@ -84,6 +84,14 @@ public sealed record ContentUpdatePlan
     /// <summary>要删除的文件的相对路径（以 <c>/</c> 分隔），已排除命中新 <c>protect</c> 与不合法的路径。</summary>
     public required IReadOnlyList<string> Deletes { get; init; }
 
+    /// <summary>
+    /// <see cref="Deletes"/> 中只来自未提交应用记录的路径（不在 <c>installed.json</c> 相对目标的删除集合里）→
+    /// 这些记录里同一路径的 sha256。应用时本地文件的 sha256 等于其中之一才删除，否则视为用户自己的文件保留。
+    /// 不在此表中的删除路径照常删除。键忽略大小写。
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> RecordOnlyDeletes { get; init; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+
     public long TotalDownloadBytes => this.Downloads.Sum(download => download.DownloadBytes);
 
     /// <summary>本地 <c>Script.pvf</c> 与目标版本不一致（或缺失），更新完成前不能开始游戏。</summary>

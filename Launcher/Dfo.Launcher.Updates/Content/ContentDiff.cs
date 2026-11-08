@@ -53,6 +53,67 @@ internal static class ContentDiff
     }
 
     /// <summary>
+    /// 删除集合：<paramref name="installed"/> 与每份未提交记录各自相对目标的 <see cref="RemovedPaths"/> 的并集（同一路径只出现一次）。
+    /// 只来自记录、不来自 <paramref name="installed"/> 的路径另记入 <c>RecordOnly</c>，附这些记录里该路径的 sha256：
+    /// 中断前未必写到了这些文件，同名的也可能是用户自己的文件，应用时哈希相符才删除。
+    /// </summary>
+    public static (List<string> Deletes, Dictionary<string, IReadOnlyList<string>> RecordOnly) PlanDeletes(
+        ContentManifest? installed,
+        IEnumerable<ContentManifest> records,
+        ContentManifest target,
+        string gameDirectory)
+    {
+        var deletes = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (installed is not null)
+        {
+            foreach (var path in RemovedPaths(installed, target, gameDirectory))
+            {
+                seen.Add(path);
+                deletes.Add(path);
+            }
+        }
+
+        var fromInstalled = new HashSet<string>(seen, StringComparer.OrdinalIgnoreCase);
+        var recordOnly = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var record in records)
+        {
+            foreach (var path in RemovedPaths(record, target, gameDirectory))
+            {
+                if (fromInstalled.Contains(path))
+                {
+                    continue;
+                }
+
+                if (seen.Add(path))
+                {
+                    deletes.Add(path);
+                }
+
+                if (!recordOnly.TryGetValue(path, out var hashes))
+                {
+                    hashes = [];
+                    recordOnly.Add(path, hashes);
+                }
+
+                var sha = record.FindFile(path)?.Sha256;
+                if (sha is not null && !hashes.Contains(sha, StringComparer.OrdinalIgnoreCase))
+                {
+                    hashes.Add(sha);
+                }
+            }
+        }
+
+        var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, hashes) in recordOnly)
+        {
+            result.Add(path, hashes);
+        }
+
+        return (deletes, result);
+    }
+
+    /// <summary>
     /// 本地文件的 sha256（小写十六进制）；文件或目录不存在时为 null。允许其他进程同时读写，不锁文件。
     /// <paramref name="onRead"/> 在每读一块后收到本块字节数。
     /// </summary>

@@ -289,6 +289,99 @@ public sealed class LauncherSelfUpdaterTests
     }
 
     [Fact]
+    public async Task PackageExpandingBeyondTheLimitIsInvalidAndStagedPackageIsDeleted()
+    {
+        // 4 MiB 的零压缩后只有几 KB：解压后总大小超过安装包大小的 20 倍，在写任何文件之前拒绝。
+        await using var scenario = await SelfUpdateScenario.StartAsync();
+        var published = scenario.PublishZip("1.1.0", archive =>
+        {
+            AddEntry(archive, LauncherLayout.LauncherExeName, "launcher exe 1.1.0");
+            using var stream = archive.CreateEntry("bomb.dat", CompressionLevel.SmallestSize).Open();
+            stream.Write(new byte[4 << 20]);
+        });
+        Assert.True(published.Manifest.Size * 20 < 4 << 20, $"安装包 {published.Manifest.Size} 字节");
+        var before = scenario.PointerBytes();
+        var updater = scenario.CreateUpdater();
+        await updater.CheckAsync(CancellationToken.None);
+
+        var snapshot = await updater.PrepareAsync(null, CancellationToken.None);
+
+        Assert.Equal(LauncherSelfUpdateState.Failed, snapshot.State);
+        Assert.Equal(LauncherSelfUpdateErrors.PackageInvalid, snapshot.ErrorCode);
+        Assert.Equal(before, scenario.PointerBytes());
+        Assert.Equal(["app-1.0.0", "staging"], scenario.LauncherDirectories());
+        Assert.Empty(scenario.StagingFiles());
+    }
+
+    [Fact]
+    public async Task PackageWithinTheExpansionLimitIsInstalled()
+    {
+        // 同样可压缩、但解压后不到安装包的 20 倍：正常安装（上限只拦超出的）。
+        await using var scenario = await SelfUpdateScenario.StartAsync();
+        var noise = SelfUpdateScenario.Noise(64 * 1024, "limit");
+        var published = scenario.PublishZip("1.1.0", archive =>
+        {
+            AddEntry(archive, LauncherLayout.LauncherExeName, "launcher exe 1.1.0");
+            using (var stream = archive.CreateEntry("noise.dat", CompressionLevel.NoCompression).Open())
+            {
+                stream.Write(noise);
+            }
+
+            using var zeros = archive.CreateEntry("zeros.dat", CompressionLevel.SmallestSize).Open();
+            zeros.Write(new byte[512 * 1024]);
+        });
+        Assert.True(published.Manifest.Size * 20 > (64 + 512) * 1024, $"安装包 {published.Manifest.Size} 字节");
+        var updater = scenario.CreateUpdater();
+        await updater.CheckAsync(CancellationToken.None);
+
+        var snapshot = await updater.PrepareAsync(null, CancellationToken.None);
+
+        Assert.Equal(LauncherSelfUpdateState.ReadyToRestart, snapshot.State);
+        Assert.Equal(512 * 1024, new FileInfo(Path.Combine(scenario.AppDirectory("1.1.0"), "zeros.dat")).Length);
+    }
+
+    public static TheoryData<string[]> FileDirectoryConflicts => new()
+    {
+        new[] { "a", "a/b" },
+        new[] { "a/b", "A" },
+        new[] { "x/a", "X/A/b.txt" },
+        new[] { "a/", "a" },
+    };
+
+    [Theory]
+    [MemberData(nameof(FileDirectoryConflicts))]
+    public async Task FileAndDirectoryWithTheSameNameIsPackageInvalid(string[] names)
+    {
+        await using var scenario = await SelfUpdateScenario.StartAsync();
+        scenario.PublishZip("1.1.0", archive =>
+        {
+            AddEntry(archive, LauncherLayout.LauncherExeName, "launcher exe 1.1.0");
+            foreach (var name in names)
+            {
+                if (name.EndsWith('/'))
+                {
+                    archive.CreateEntry(name);
+                }
+                else
+                {
+                    AddEntry(archive, name, name);
+                }
+            }
+        });
+        var before = scenario.PointerBytes();
+        var updater = scenario.CreateUpdater();
+        await updater.CheckAsync(CancellationToken.None);
+
+        var snapshot = await updater.PrepareAsync(null, CancellationToken.None);
+
+        Assert.Equal(LauncherSelfUpdateState.Failed, snapshot.State);
+        Assert.Equal(LauncherSelfUpdateErrors.PackageInvalid, snapshot.ErrorCode);
+        Assert.Equal(before, scenario.PointerBytes());
+        Assert.Equal(["app-1.0.0", "staging"], scenario.LauncherDirectories());
+        Assert.Empty(scenario.StagingFiles());
+    }
+
+    [Fact]
     public async Task PartialDownloadResumesWithRange()
     {
         await using var scenario = await SelfUpdateScenario.StartAsync();

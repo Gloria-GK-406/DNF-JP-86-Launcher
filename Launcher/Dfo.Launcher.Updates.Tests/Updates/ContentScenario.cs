@@ -26,10 +26,11 @@ internal sealed record PublishedVersion(string Json, ContentManifest Manifest, I
 /// </summary>
 internal sealed class ContentScenario : IAsyncDisposable
 {
-    /// <summary>测试里的重试不等待。</summary>
+    /// <summary>测试里的重试与续传都不等待。</summary>
     public static readonly ObjectDownloaderOptions FastOptions = new()
     {
         RetryDelays = [TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero],
+        ResumeDelay = TimeSpan.Zero,
     };
 
     private readonly TempDirectory root = new("dfo-update-flow-tests");
@@ -123,9 +124,22 @@ internal sealed class ContentScenario : IAsyncDisposable
 
     public string PartPath(ManifestFile file) => ContentStaging.GetPartPath(this.GameDirectory, file.Sha256);
 
-    /// <summary>CDN 收到的对某个对象的请求。</summary>
-    public IReadOnlyList<MockCdnRequest> RequestsFor(ManifestFile file) =>
-        [.. this.cdn.Requests.Where(request => request.Path.EndsWith("/" + file.Sha256, StringComparison.Ordinal))];
+    /// <summary>
+    /// 发往 CDN 的请求，按发出顺序（客户端侧记录，见 <see cref="CdnHandler.Sent"/>）。
+    /// 不用 <see cref="MockCdn.Requests"/>：那是服务端在响应结束后记的，顺序是完成顺序，被放弃的响应还可能晚于下载器返回才记上。
+    /// </summary>
+    public IReadOnlyList<CdnRequest> Requests => this.Handler.Sent;
+
+    /// <summary>清空两边的请求记录。</summary>
+    public void ClearRequests()
+    {
+        this.Handler.ClearSent();
+        this.cdn.ClearRequests();
+    }
+
+    /// <summary>发往 CDN 的对某个对象的请求，按发出顺序。</summary>
+    public IReadOnlyList<CdnRequest> RequestsFor(ManifestFile file) =>
+        [.. this.Requests.Where(request => request.Path.EndsWith("/" + file.Sha256, StringComparison.Ordinal))];
 
     public string? InstalledJson()
     {
@@ -195,12 +209,34 @@ internal sealed class StubProbe(bool running = false) : IGameProcessProbe
 }
 
 /// <summary>
+/// 经 <see cref="CdnHandler"/> 实际发给服务器的一个请求（注入的失败不算）。
+/// <see cref="StatusCode"/> 在收到响应头时填上，下载器拿到响应之前就已确定；没收到响应时为 0。
+/// </summary>
+internal sealed class CdnRequest(string path, string? range)
+{
+    private int statusCode;
+
+    public string Path { get; } = path;
+
+    /// <summary>实际发出的 <c>Range</c> 头（<see cref="CdnHandler.StripRange"/> 之后），没有时为 null。</summary>
+    public string? Range { get; } = range;
+
+    public int StatusCode
+    {
+        get => Volatile.Read(ref this.statusCode);
+        set => Volatile.Write(ref this.statusCode, value);
+    }
+}
+
+/// <summary>
 /// 包在真实 <see cref="SocketsHttpHandler"/> 外的 CDN 客户端处理器：
-/// 统计同时在途的请求数（从发出到响应体被释放），按需注入失败、去掉 Range 头、放慢或卡住响应体。
+/// 统计同时在途的请求数（从发出到响应体被释放），按需注入失败、去掉 Range 头、放慢或卡住响应体，
+/// 并按发出顺序记录发给服务器的请求（<see cref="Sent"/>）。
 /// </summary>
 internal sealed class CdnHandler : DelegatingHandler
 {
     private readonly object gate = new();
+    private readonly List<CdnRequest> sent = [];
     private int inFlight;
     private int failuresLeft;
     private int breaksLeft;
@@ -214,6 +250,22 @@ internal sealed class CdnHandler : DelegatingHandler
     }
 
     public int MaxInFlight { get; private set; }
+
+    /// <summary>
+    /// 发给服务器的请求，按发出顺序。服务端的 <see cref="MockCdn.Requests"/> 在响应结束后才记录：被放弃的响应体
+    /// （断线、暂停）由 <see cref="SocketsHttpHandler"/> 在后台排空或断开，服务端何时结束与客户端无关，
+    /// 所以那份记录的顺序与条数在下载器返回时都不确定；这份记录在请求发出时同步写入，没有这个问题。
+    /// </summary>
+    public IReadOnlyList<CdnRequest> Sent
+    {
+        get
+        {
+            lock (this.gate)
+            {
+                return [.. this.sent];
+            }
+        }
+    }
 
     /// <summary>每次读响应体前等待的时间。</summary>
     public TimeSpan ReadDelay { get; set; }
@@ -236,6 +288,14 @@ internal sealed class CdnHandler : DelegatingHandler
             {
                 return this.holdReached.Task;
             }
+        }
+    }
+
+    public void ClearSent()
+    {
+        lock (this.gate)
+        {
+            this.sent.Clear();
         }
     }
 
@@ -281,7 +341,16 @@ internal sealed class CdnHandler : DelegatingHandler
                 request.Headers.Range = null;
             }
 
+            // 已取消的请求不会发出（SocketsHttpHandler 一开始就检查），不记录。
+            cancellationToken.ThrowIfCancellationRequested();
+            var record = new CdnRequest(request.RequestUri!.AbsolutePath, request.Headers.Range?.ToString());
+            lock (this.gate)
+            {
+                this.sent.Add(record);
+            }
+
             var response = await base.SendAsync(request, cancellationToken);
+            record.StatusCode = (int)response.StatusCode;
             var original = response.Content;
             var body = await original.ReadAsStreamAsync(cancellationToken);
             long? breakAfter = Interlocked.Decrement(ref this.breaksLeft) >= 0 ? Interlocked.Read(ref this.breakAfterBytes) : null;

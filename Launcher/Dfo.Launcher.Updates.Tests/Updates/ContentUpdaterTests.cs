@@ -45,7 +45,7 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
         var v1 = this.scenario.Publish("1.0", V1Files());
         this.scenario.Install(v1);
         var v2 = this.scenario.Publish("1.1", V2Files(v1.Files));
-        this.scenario.Cdn.ClearRequests();
+        this.scenario.ClearRequests();
         return (v1, v2);
     }
 
@@ -137,7 +137,7 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
 
         Assert.Equal(UpToDate, final.State);
         this.AssertGameMatches(v2);
-        Assert.Contains(this.scenario.Cdn.Requests, request => request.Range == "bytes=20000-");
+        Assert.Contains(this.scenario.Requests, request => request.Range == "bytes=20000-");
     }
 
     [Fact]
@@ -181,11 +181,11 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
 
         // 关掉游戏后直接重试：staging 中的成品全部复用，不再请求 CDN。
         probe.Running = false;
-        this.scenario.Cdn.ClearRequests();
+        this.scenario.ClearRequests();
         var final = await updater.UpdateAsync(CancellationToken.None).WaitAsync(Timeout);
 
         Assert.Equal(UpToDate, final.State);
-        Assert.Empty(this.scenario.Cdn.Requests);
+        Assert.Empty(this.scenario.Requests);
         this.AssertGameMatches(v2);
     }
 
@@ -210,7 +210,7 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
         Assert.False(updater.CanStartGame);
 
         // 模拟重启：新的编排器重新检查，再更新。
-        this.scenario.Cdn.ClearRequests();
+        this.scenario.ClearRequests();
         var restarted = this.scenario.CreateUpdater();
         var check = await restarted.CheckAsync(CancellationToken.None).WaitAsync(Timeout);
         Assert.Equal(UpdateAvailable, check.State);
@@ -219,7 +219,7 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
         var final = await restarted.UpdateAsync(CancellationToken.None).WaitAsync(Timeout);
 
         Assert.Equal(UpToDate, final.State);
-        Assert.Empty(this.scenario.Cdn.Requests);
+        Assert.Empty(this.scenario.Requests);
         this.AssertGameMatches(v2);
     }
 
@@ -477,13 +477,13 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
         var check = await updater.CheckAsync(CancellationToken.None);
         Assert.Equal(NeedsRepair, check.State);
         Assert.False(updater.CanStartGame);
-        this.scenario.Cdn.ClearRequests();
+        this.scenario.ClearRequests();
 
         var final = await updater.RepairAsync(CancellationToken.None).WaitAsync(Timeout);
 
         Assert.Equal(UpToDate, final.State);
         this.AssertGameMatches(v1);
-        Assert.Single(this.scenario.Cdn.Requests);
+        Assert.Single(this.scenario.Requests);
     }
 
     [Fact]
@@ -503,7 +503,7 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
         Assert.Equal(UpToDate, final.State);
         Assert.Equal([Checking, Scanning, Applying, Checking, UpToDate], recorder.States());
         Assert.Equal(v1.Json, this.scenario.InstalledJson());
-        Assert.DoesNotContain(this.scenario.Cdn.Requests, request => request.Path.StartsWith("/objects/", StringComparison.Ordinal));
+        Assert.DoesNotContain(this.scenario.Requests, request => request.Path.StartsWith("/objects/", StringComparison.Ordinal));
     }
 
     [Fact]

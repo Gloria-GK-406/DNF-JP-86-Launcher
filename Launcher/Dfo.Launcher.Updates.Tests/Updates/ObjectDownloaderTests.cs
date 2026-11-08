@@ -27,8 +27,12 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
         Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)], options.RetryDelays);
         Assert.Equal(0, options.RateLimitBytesPerSecond);
         Assert.Equal(TimeSpan.FromMilliseconds(250), options.ProgressInterval);
+        Assert.Equal(TimeSpan.FromMilliseconds(500), options.ResumeDelay);
+        Assert.Equal(50, options.MaxResumesPerFile);
         Assert.Throws<ArgumentOutOfRangeException>(() => new ObjectDownloader(this.scenario.Http, options with { MaxConcurrency = 5 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ObjectDownloader(this.scenario.Http, options with { MaxConcurrency = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ObjectDownloader(this.scenario.Http, options with { ResumeDelay = TimeSpan.FromMilliseconds(-1) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ObjectDownloader(this.scenario.Http, options with { MaxResumesPerFile = -1 }));
     }
 
     [Fact]
@@ -98,7 +102,7 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
 
         Assert.Equal(DownloadOutcome.Completed, result.Outcome);
         Assert.InRange(this.scenario.Handler.MaxInFlight, 2, 4);
-        Assert.Equal(12, this.scenario.Cdn.Requests.Count);
+        Assert.Equal(12, this.scenario.Requests.Count);
     }
 
     [Fact]
@@ -166,14 +170,17 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
         Assert.Equal(DownloadOutcome.Paused, (await running.WaitAsync(Timeout)).Outcome);
         this.scenario.Handler.Release();
 
-        // 模拟进程重启：新的 HttpClient 与下载器，只有磁盘上的 .part。
-        using var http = new HttpClient();
+        // 模拟进程重启：新的 HttpClient（新的连接池）与下载器，只有磁盘上的 .part。
+        using var handler = new CdnHandler();
+        using var http = new HttpClient(handler);
         var restarted = new ObjectDownloader(http, ContentScenario.FastOptions);
         var result = await this.RunAsync(restarted, version.AllDownloads());
 
         Assert.Equal(DownloadOutcome.Completed, result.Outcome);
         Assert.Equal(content, File.ReadAllBytes(this.scenario.StagedPath(file)));
-        Assert.Equal("bytes=65536-", this.scenario.RequestsFor(file)[^1].Range);
+        var request = Assert.Single(handler.Sent);
+        Assert.Equal("bytes=65536-", request.Range);
+        Assert.Equal(206, request.StatusCode);
     }
 
     [Fact]
@@ -293,9 +300,48 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
 
         Assert.Equal(DownloadOutcome.Completed, result.Outcome);
         Assert.Equal(content, File.ReadAllBytes(this.scenario.StagedPath(file)));
-        var requests = this.scenario.RequestsFor(file);
-        Assert.Equal(7, requests.Count);
-        Assert.Equal($"bytes={6 * 16 * 1024}-", requests[^1].Range);
+
+        // 按发出顺序：第一次不带 Range，之后每次从上次断开处续传。
+        Assert.Equal(
+            [null, .. Enumerable.Range(1, 6).Select(i => $"bytes={i * 16 * 1024}-")],
+            this.scenario.RequestsFor(file).Select(request => request.Range));
+    }
+
+    [Fact]
+    public async Task ResumeWaitsForConfiguredDelay()
+    {
+        var version = this.scenario.Publish("1.0", new Dictionary<string, byte[]> { ["DNF.exe"] = ReleaseWorkspace.Random(64 * 1024) });
+        this.scenario.Handler.BreakNextBodies(2, 16 * 1024);
+        var downloader = this.scenario.CreateDownloader(ContentScenario.FastOptions with { ResumeDelay = TimeSpan.FromMilliseconds(300) });
+
+        var stopwatch = Stopwatch.StartNew();
+        var result = await this.RunAsync(downloader, version.AllDownloads());
+
+        Assert.Equal(DownloadOutcome.Completed, result.Outcome);
+        Assert.Equal(3, this.scenario.Requests.Count);
+        Assert.True(stopwatch.Elapsed >= TimeSpan.FromMilliseconds(500), $"耗时 {stopwatch.Elapsed}");
+    }
+
+    [Fact]
+    public async Task InterruptionsWithProgressBeyondTheLimitCountAsFailures()
+    {
+        // 上限设为 2：前 2 次有进展的断线续传，之后每次断线都计失败；3 次重试用尽后报错。
+        var version = this.scenario.Publish("1.0", new Dictionary<string, byte[]> { ["DNF.exe"] = ReleaseWorkspace.Random(256 * 1024) });
+        var file = version.File("DNF.exe");
+        this.scenario.Handler.BreakNextBodies(100, 16 * 1024);
+        var downloader = this.scenario.CreateDownloader(ContentScenario.FastOptions with { MaxResumesPerFile = 2 });
+
+        var result = await this.RunAsync(downloader, version.AllDownloads());
+
+        Assert.Equal(DownloadOutcome.Failed, result.Outcome);
+        Assert.Equal(DownloadErrors.DownloadFailed, result.ErrorCode);
+        Assert.Equal("DNF.exe", result.FailedPath);
+
+        // 2 次续传 + 第 3 次起计失败（3 次重试，共 4 次失败）：6 次请求，每次都有进展、都从断开处续传。
+        Assert.Equal(
+            [null, .. Enumerable.Range(1, 5).Select(i => $"bytes={i * 16 * 1024}-")],
+            this.scenario.RequestsFor(file).Select(request => request.Range));
+        Assert.Equal(6 * 16 * 1024, new FileInfo(this.scenario.PartPath(file)).Length);
     }
 
     [Fact]
@@ -310,7 +356,7 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
 
         Assert.Equal(DownloadOutcome.Failed, result.Outcome);
         Assert.Equal(DownloadErrors.DownloadFailed, result.ErrorCode);
-        Assert.Equal(5, this.scenario.Cdn.Requests.Count); // 第一次有进展，之后 4 次都没有
+        Assert.Equal(5, this.scenario.Requests.Count); // 第一次有进展，之后 4 次都没有
     }
 
     [Fact]
@@ -345,7 +391,7 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
         Assert.Equal(DownloadErrors.DownloadFailed, result.ErrorCode);
         Assert.Equal("ImagePacks2/a.NPK", result.FailedPath);
         Assert.Contains("ImagePacks2/a.NPK", result.Message, StringComparison.Ordinal);
-        Assert.Empty(this.scenario.Cdn.Requests);
+        Assert.Empty(this.scenario.Requests);
     }
 
     [Fact]
@@ -418,7 +464,7 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
         Assert.Single(this.scenario.RequestsFor(missing));
 
         // 并发为 1、f0 排在第一个：其余对象一个也没请求。
-        Assert.Single(this.scenario.Cdn.Requests);
+        Assert.Single(this.scenario.Requests);
     }
 
     [Fact]
@@ -449,7 +495,7 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
         var result = await this.RunAsync(this.scenario.CreateDownloader(), version.AllDownloads());
 
         Assert.Equal(DownloadOutcome.Completed, result.Outcome);
-        Assert.Empty(this.scenario.Cdn.Requests);
+        Assert.Empty(this.scenario.Requests);
         Assert.Empty(this.scenario.StagingFiles());
     }
 

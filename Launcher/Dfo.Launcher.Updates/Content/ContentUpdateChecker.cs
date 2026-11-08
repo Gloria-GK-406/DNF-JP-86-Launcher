@@ -18,9 +18,11 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
     /// <item>从网关取版本文件原文：<c>no_version</c> → <see cref="ContentCheckStatus.NoRemoteVersion"/>，其他失败 → <see cref="ContentCheckStatus.GatewayError"/>；</item>
     /// <item>验签并按 <see cref="ManifestValidator"/> 校验，失败 → <see cref="ContentCheckStatus.InvalidManifest"/>；</item>
     /// <item>读 <c>installed.json</c>，缺失或损坏 → <see cref="ContentCheckStatus.NeedsRepair"/>（附目标版本文件）；
-    /// 未提交的应用记录（<c>applying.json</c>）损坏同样 → <see cref="ContentCheckStatus.NeedsRepair"/>；</item>
+    /// 未提交的应用记录（<c>applying.json</c>）损坏同样 → <see cref="ContentCheckStatus.NeedsRepair"/>。
+    /// 版本号不大于 <c>installed.json</c> 的记录是提交后清除失败的残留，忽略并顺带再删一次；</item>
     /// <item>版本号不同时按新旧列表求下载集合与删除集合。有版本与目标不同的应用记录时（应用中断后有效版本又变了），
-    /// 把每份记录也当作一份旧列表，两个集合都取并集：中断前可能已写入记录版本的内容，只比 <c>installed.json</c> 会漏掉；</item>
+    /// 把每份记录也当作一份旧列表，两个集合都取并集：中断前可能已写入记录版本的内容，只比 <c>installed.json</c> 会漏掉。
+    /// 只来自记录的删除路径记入 <see cref="ContentUpdatePlan.RecordOnlyDeletes"/>，应用时哈希相符才删；</item>
     /// <item>目标含 <c>Script.pvf</c> 时（版本号相同也做）计算本地 sha256，不一致、缺失或读不了时加入下载集合并标记 <see cref="ContentUpdatePlan.PvfMismatch"/>；</item>
     /// <item>两个集合都为空 → <see cref="ContentCheckStatus.UpToDate"/>，否则 <see cref="ContentCheckStatus.UpdateAvailable"/>。</item>
     /// </list>
@@ -63,7 +65,7 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
         var target = verification.Manifest!;
         var targetVersion = ReleaseVersion.Parse(target.Version);
         var installed = InstallState.Read(gameDirectory);
-        var pending = InstallState.ReadPending(gameDirectory);
+        var pending = InstallState.ReadPending(gameDirectory, installed?.Version);
         if (installed is null || pending.Corrupt)
         {
             return new ContentCheckResult
@@ -77,6 +79,7 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
 
         var downloads = new List<ManifestFile>();
         var deletes = new List<string>();
+        var recordOnlyDeletes = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var interrupted = pending.Manifests
             .Where(record => ReleaseVersion.Parse(record.Version) != targetVersion)
             .Select(record => record.Manifest)
@@ -88,9 +91,7 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
                 sources.SelectMany(source => ContentDiff.ChangedFiles(source, target.Manifest)).Select(file => file.Path),
                 StringComparer.OrdinalIgnoreCase);
             downloads.AddRange(target.Manifest.Files.Where(file => changed.Contains(file.Path)));
-            deletes.AddRange(sources
-                .SelectMany(source => ContentDiff.RemovedPaths(source, target.Manifest, gameDirectory))
-                .Distinct(StringComparer.OrdinalIgnoreCase));
+            (deletes, recordOnlyDeletes) = ContentDiff.PlanDeletes(installed.Manifest, interrupted, target.Manifest, gameDirectory);
         }
 
         var pvfMismatch = false;
@@ -122,6 +123,7 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
                 Target = target,
                 Downloads = [.. downloads.Select(file => ContentDiff.ToDownload(target.Manifest, file))],
                 Deletes = deletes,
+                RecordOnlyDeletes = recordOnlyDeletes,
                 PvfMismatch = pvfMismatch,
             },
         };

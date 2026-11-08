@@ -114,6 +114,7 @@ public static class ApplyErrors
 /// <item>先检查全部路径与成品，任何一项不满足就在改动前返回；</item>
 /// <item>每个目标路径都用 <see cref="ManifestValidator.TryResolvePath"/> 再防护一次；命中 <c>protect</c> 或启动器保留区的路径
 /// 既不覆盖也不删除；</item>
+/// <item><see cref="ContentUpdatePlan.RecordOnlyDeletes"/> 中的删除路径只在本地 sha256 等于记录里的哈希时才删除；</item>
 /// <item>同一个 sha256 对应多个路径时，前面的路径复制，最后一个路径移动。</item>
 /// </list>
 /// 链接与 reparse point 按"信任本地"处理：游戏目录中已存在的 junction、符号链接会被跟随，不另做拒绝。
@@ -185,14 +186,20 @@ public sealed class ContentApplier(IGameProcessProbe probe)
         }
 
         var managed = new HashSet<string>(manifest.Files.Select(file => file.Path), StringComparer.OrdinalIgnoreCase);
-        var deletes = new List<(string Path, string FullPath)>();
+        var recordOnly = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, hashes) in plan.RecordOnlyDeletes)
+        {
+            recordOnly.TryAdd(path, hashes);
+        }
+
+        var deletes = new List<(string Path, string FullPath, IReadOnlyList<string>? Expected)>();
         foreach (var path in plan.Deletes)
         {
             if (!IsGuarded(path)
                 && !managed.Contains(path)
                 && ManifestValidator.TryResolvePath(gameDirectory, path, out var fullPath))
             {
-                deletes.Add((path, fullPath));
+                deletes.Add((path, fullPath, recordOnly.GetValueOrDefault(path)));
             }
         }
 
@@ -239,10 +246,18 @@ public sealed class ContentApplier(IGameProcessProbe probe)
             }
         }
 
-        // 三、删除。
-        foreach (var (path, fullPath) in deletes)
+        // 三、删除。只来自未提交记录的路径：本地内容是记录里的版本才删，否则是用户自己的文件。
+        foreach (var (path, fullPath, expected) in deletes)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (expected is not null
+                && File.Exists(fullPath)
+                && !await MatchesAnyAsync(fullPath, expected, cancellationToken).ConfigureAwait(false))
+            {
+                progress?.Report(new ApplyProgress(++applied, total, path));
+                continue;
+            }
+
             try
             {
                 if (File.Exists(fullPath))
@@ -287,6 +302,20 @@ public sealed class ContentApplier(IGameProcessProbe probe)
         }
 
         return true;
+    }
+
+    /// <summary>本地文件的 sha256 等于 <paramref name="expected"/> 之一。读不了按不相符处理（保留文件）。</summary>
+    private static async Task<bool> MatchesAnyAsync(string fullPath, IReadOnlyList<string> expected, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var local = await ContentDiff.HashFileAsync(fullPath, onRead: null, cancellationToken).ConfigureAwait(false);
+            return expected.Any(sha => ContentDiff.HashEquals(local, sha));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static ApplyResult Failed(string code, string message, string? path) =>

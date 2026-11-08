@@ -18,13 +18,16 @@
   <!--
     SDK 10.0.302 自带的 ILCompiler 与 NativeAOT 运行时包是 10.0.10，受 GHSA-p3jp-9v83-76w9（Brotli 解码越界写）影响，
     NuGet 审计按错误拒绝还原。引导器会把运行时静态链接进 exe，所以改用已修复的 10.0.14，而不是压掉审计。
-    SDK 升级到自带 10.0.14 或更高版本后可以删掉这一段。
+    只改 net10.0 那一项，且只在 SDK 自带的版本低于 10.0.14 时才改：SDK 自带的版本更高时照用 SDK 的，不会被压回旧版本。
+    SDK 升级到自带 10.0.14 或更高版本后，这一段不再生效，可以删掉。
   -->
   <PropertyGroup>
     <BootstrapperILCompilerVersion>10.0.14</BootstrapperILCompilerVersion>
   </PropertyGroup>
   <ItemGroup>
-    <KnownILCompilerPack Update="@(KnownILCompilerPack)" ILCompilerPackVersion="$(BootstrapperILCompilerVersion)" />
+    <KnownILCompilerPack Update="@(KnownILCompilerPack)">
+      <ILCompilerPackVersion Condition="'%(TargetFramework)' == 'net10.0' and $([MSBuild]::VersionLessThan('%(ILCompilerPackVersion)', '$(BootstrapperILCompilerVersion)'))">$(BootstrapperILCompilerVersion)</ILCompilerPackVersion>
+    </KnownILCompilerPack>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Dfo.Launcher.Updates\SelfUpdate\LauncherLayout.cs" Link="Shared\LauncherLayout.cs" />

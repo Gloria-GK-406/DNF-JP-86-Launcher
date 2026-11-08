@@ -173,7 +173,8 @@ public sealed class LauncherSelfUpdater
     /// <list type="number">
     /// <item>下载安装包到 <c>launcher/staging/&lt;sha256&gt;.zip.part</c>，支持续传，重试 3 次；</item>
     /// <item>校验大小与 sha256，不符就删掉，报 <see cref="LauncherSelfUpdateErrors.PackageInvalid"/>；</item>
-    /// <item>解压到 <c>launcher/app-&lt;v&gt;.tmp/</c>，有越界条目（zip-slip）就整体失败，报 <see cref="LauncherSelfUpdateErrors.PackageInvalid"/>；</item>
+    /// <item>解压到 <c>launcher/app-&lt;v&gt;.tmp/</c>：有越界条目（zip-slip）、文件与目录同名、解压后总大小超过上限
+    /// （见 <see cref="LauncherPackageExtractor"/>）就整体失败，删掉暂存包，报 <see cref="LauncherSelfUpdateErrors.PackageInvalid"/>；</item>
     /// <item>改名为 <c>app-&lt;v&gt;</c>，目标已存在（且不是 <c>current.json</c> 指向的版本）时先删除；</item>
     /// <item>原子地写 <c>current.json</c>：<c>{ current: v, previous: 正在运行的版本, confirmed: false, attempts: 0 }</c>；</item>
     /// <item>进入 <see cref="LauncherSelfUpdateState.ReadyToRestart"/>。</item>
@@ -300,7 +301,8 @@ public sealed class LauncherSelfUpdater
     /// <item><c>current.json</c> 指向正在运行的版本时写 <c>confirmed = true</c>、<c>attempts = 0</c>（指向别的版本时什么也不做；
     /// 指针缺失或损坏时以正在运行的版本重建）；</item>
     /// <item>清理 <c>launcher/</c> 下除 current 与 previous 之外的 <c>app-*</c> 目录（含 <c>.tmp</c> 残留）、指针的临时文件，
-    /// 以及 staging 中的残留文件（待准备的新版本的安装包除外）。正在准备新版本时跳过清理，下次启动再做；</item>
+    /// staging 中的残留文件（待准备的新版本的安装包除外），以及游戏目录中替换引导器留下的 <c>DfoLauncher.exe.*.tmp</c>。
+    /// 正在准备新版本时跳过清理，下次启动再做；</item>
     /// <item>当前版本目录里带有 <c>DfoLauncher.exe</c> 且与游戏目录中的引导器不同时，写临时文件再替换后者；被占用就跳过，下次再试。</item>
     /// </list>
     /// 清理与替换都是尽力而为，不抛异常。
@@ -468,7 +470,7 @@ public sealed class LauncherSelfUpdater
         DeleteDirectory(temporary);
         try
         {
-            await LauncherPackageExtractor.ExtractAsync(staged, temporary, cancellationToken).ConfigureAwait(false);
+            await LauncherPackageExtractor.ExtractAsync(staged, manifest.Size, temporary, cancellationToken).ConfigureAwait(false);
         }
         catch (InvalidPackageException)
         {
@@ -559,8 +561,54 @@ public sealed class LauncherSelfUpdater
         }
 
         this.CleanStaging();
+        this.CleanBootstrapperTemporaries();
         removed.Sort(StringComparer.OrdinalIgnoreCase);
         return removed;
+    }
+
+    /// <summary>
+    /// 删除游戏目录顶层的 <c>DfoLauncher.exe.*.tmp</c>：替换引导器时进程被中断、或删除临时文件失败留下的。
+    /// 在 <see cref="ReplaceBootstrapper"/> 之前调用，不会删到这一次替换正在写的临时文件。
+    /// </summary>
+    private void CleanBootstrapperTemporaries()
+    {
+        const string prefix = LauncherLayout.BootstrapperExeName + ".";
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(this.gameDirectory, prefix + "*" + LauncherLayout.TempSuffix))
+            {
+                var name = Path.GetFileName(file);
+                if (name.Length > prefix.Length + LauncherLayout.TempSuffix.Length
+                    && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(LauncherLayout.TempSuffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    DeleteFileQuietly(file);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // 尽力而为，下次启动再清。
+        }
+    }
+
+    /// <summary>删除文件，先清除只读属性；失败就留着。</summary>
+    private static void DeleteFileQuietly(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (info.Exists && info.IsReadOnly)
+            {
+                info.IsReadOnly = false;
+            }
+
+            info.Delete();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // 下次再清。
+        }
     }
 
     /// <summary>删除 staging 顶层的文件；已知待准备的新版本时保留它的安装包与 <c>.part</c>，下次准备可以续传。</summary>

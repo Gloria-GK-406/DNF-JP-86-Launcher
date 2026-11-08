@@ -41,8 +41,10 @@ public sealed record BootstrapResult(
 /// <summary>
 /// 引导器的决策（RQ-039、BD-007），与进程启动分开以便测试：
 /// <list type="number">
-/// <item>读 <c>launcher/current.json</c>：缺失或损坏时在 <c>launcher/app-*</c> 中选出带有 <c>Dfo.Launcher.exe</c> 的最高版本，
-/// 写 <c>{ current: 它, confirmed: true, attempts: 0 }</c>；一个都没有时 <see cref="BootstrapReason.Missing"/>；</item>
+/// <item>读 <c>launcher/current.json</c>：缺失或损坏时在 <c>launcher/app-*</c> 中选出带有 <c>Dfo.Launcher.exe</c> 的最高版本。
+/// 只有它一个时写 <c>{ current: 它, previous: null, confirmed: true, attempts: 0 }</c>；
+/// 有两个及以上时写 <c>{ current: 最高, previous: 次高, confirmed: false, attempts: 1 }</c>（这一次启动计入一次尝试），
+/// 最高版本起不来时照常回退；一个都没有时 <see cref="BootstrapReason.Missing"/>；</item>
 /// <item><c>current</c> 的程序不存在时，有可回退的 <c>previous</c> 就回退，否则同上选最高版本；</item>
 /// <item>未确认时：<c>attempts</c> 已达 <see cref="MaxAttempts"/> 且 <c>previous</c> 可回退时回退
 /// （<c>current = previous</c>、<c>previous = null</c>、<c>confirmed = true</c>、<c>attempts = 0</c>），否则 <c>attempts</c> 加 1 写回；</item>
@@ -124,7 +126,11 @@ public static class BootstrapDecision
             return new BootstrapResult(BootstrapReason.Missing, null, null, [], null, false);
         }
 
-        var next = new CurrentPointer(versions[0], null, Confirmed: true, Attempts: 0);
+        // 只有一个版本时没有回退目标，直接视为已确认；有两个及以上时不知道最高版本能否运行，
+        // 按"未确认"处理并把次高版本作为回退目标，这一次启动计入一次尝试，回退机制照常生效。
+        var next = versions.Count == 1
+            ? new CurrentPointer(versions[0], null, Confirmed: true, Attempts: 0)
+            : new CurrentPointer(versions[0], versions[1], Confirmed: false, Attempts: 1);
         return Launch(game, userArguments, BootstrapReason.Recovered, next, write && TryWrite(path, next));
     }
 

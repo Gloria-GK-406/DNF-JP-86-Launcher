@@ -19,6 +19,12 @@ public sealed record ObjectDownloaderOptions
     public IReadOnlyList<TimeSpan> RetryDelays { get; init; } =
         [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
 
+    /// <summary>有进展的断线（<c>.part</c> 比以前更长）不计失败，续传前固定等待这么久。</summary>
+    public TimeSpan ResumeDelay { get; init; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>同一文件在一次会话中累计有进展的断线超过这个次数后，之后的断线按失败计（计入 <see cref="RetryDelays"/>）。</summary>
+    public int MaxResumesPerFile { get; init; } = 50;
+
     /// <summary>初始限速，字节/秒，0 表示不限；运行中用 <see cref="ObjectDownloader.SetRateLimit"/> 修改。</summary>
     public long RateLimitBytesPerSecond { get; init; }
 
@@ -92,7 +98,9 @@ public static class DownloadErrors
 /// <list type="bullet">
 /// <item>成品已存在且哈希相符就复用；目标位置已经是该内容（上次应用中断前已移动到位）也不再下载；</item>
 /// <item><c>.part</c> 已存在时带 <c>Range</c> 续传：206 追加，200 从头写，416 视为已下完；</item>
-/// <item>网络错误、哈希不符按 <see cref="ObjectDownloaderOptions.RetryDelays"/> 重试，仍失败报 <see cref="DownloadErrors.DownloadFailed"/>；</item>
+/// <item>网络错误、哈希不符按 <see cref="ObjectDownloaderOptions.RetryDelays"/> 重试，仍失败报 <see cref="DownloadErrors.DownloadFailed"/>；
+/// 有进展的断线不计失败，等 <see cref="ObjectDownloaderOptions.ResumeDelay"/> 后续传，每个文件最多
+/// <see cref="ObjectDownloaderOptions.MaxResumesPerFile"/> 次；</item>
 /// <item>404 立即停止整个会话，报 <see cref="DownloadErrors.ObjectMissing"/>，不重试；</item>
 /// <item>暂停只取消正在进行的读写，<c>.part</c> 保留；全部状态都在磁盘上，换一个实例（进程重启）同样能续传。</item>
 /// </list>
@@ -116,6 +124,8 @@ public sealed class ObjectDownloader
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.MaxConcurrency, ObjectDownloaderOptions.MaxAllowedConcurrency, nameof(options));
         ArgumentNullException.ThrowIfNull(options.RetryDelays);
         ArgumentNullException.ThrowIfNull(options.TimeProvider);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.ResumeDelay, TimeSpan.Zero, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfNegative(options.MaxResumesPerFile, nameof(options));
         this.http = http;
         this.options = options;
         this.limiter = new DownloadRateLimiter(options.RateLimitBytesPerSecond, options.TimeProvider);
@@ -255,6 +265,8 @@ public sealed class ObjectDownloader
             await slots.WaitAsync(token).ConfigureAwait(false);
             try
             {
+                // 会话停止（如另一个文件 404）与释放名额几乎同时发生时，排队的等待者可能先拿到名额、后才看到取消：不再开始。
+                token.ThrowIfCancellationRequested();
                 await this.ProcessAsync(session, item, token).ConfigureAwait(false);
             }
             finally
@@ -301,13 +313,22 @@ public sealed class ObjectDownloader
             }
             catch (Exception exception) when (IsRetriable(exception, token))
             {
-                // 传输中断但 .part 比以前任何时候都长：有进展，不计失败，立即续传。
-                // 只看"超过历史最长"，服务器每次从头给几字节就断（例如不支持 Range）时不会无限重试。
+                // 传输中断但 .part 比以前任何时候都长：有进展，不计失败，等一小段时间后续传。
+                // 只看"超过历史最长"，服务器每次从头给几字节就断（例如不支持 Range）时不会无限重试；
+                // 每次只多给一点就断的服务器，由"有进展的断线"次数上限兜住，超过后按失败计。
                 var length = FileLength(part);
                 if (exception is not CorruptObjectException && length > item.BestPartLength)
                 {
                     item.BestPartLength = length;
-                    continue;
+                    if (++item.Resumes <= this.options.MaxResumesPerFile)
+                    {
+                        if (this.options.ResumeDelay > TimeSpan.Zero)
+                        {
+                            await Task.Delay(this.options.ResumeDelay, this.options.TimeProvider, token).ConfigureAwait(false);
+                        }
+
+                        continue;
+                    }
                 }
 
                 if (failures >= this.options.RetryDelays.Count)
@@ -654,6 +675,9 @@ public sealed class ObjectDownloader
 
         /// <summary>本次会话中 <c>.part</c> 达到过的最大长度，用来判断一次失败的尝试是否有进展。</summary>
         public long BestPartLength { get; set; }
+
+        /// <summary>本次会话中有进展的断线次数。</summary>
+        public int Resumes { get; set; }
     }
 
     private sealed record Failure(string Code, string Message, string Path);
