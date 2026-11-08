@@ -1,0 +1,12 @@
+时点 1（B-01，装好 1.0.0，启动脚本自检与 content 1.0.0 逐文件一致）：Script.pvf 9b2abd5d…、sprite_b 0127c342…、sprite_d 不存在、sprite_c 存在
+时点 2（B-02 失败后）：
+Script.pvf 2994d1fb444060315746ac37de90d5f6e7e1dbe7da6fd9de4730cbbbff935acd
+ImagePacks2\sprite_b.NPK d598f2b0b558b9aa3349b14733fb077695b3e0a6805b6e25593c3f2aff945dee
+ImagePacks2\sprite_d.NPK 5b29978981f97c6d0aa92f1e8e8dc816ee7ece34e440a6be46b38f8b2a475cc2
+ImagePacks2\sprite_c.NPK 
+时点 3（B-04 更新后）：
+Script.pvf 9b2abd5d5d4eff18693a59866e05f634f0aaf193dbe7b921dc0ab1fc7c905c4c
+ImagePacks2\sprite_b.NPK 0127c342be728054be4ec7451c2bbd97d885bbef0a0fe4bba5effb956d914408
+ImagePacks2\sprite_d.NPK 5b29978981f97c6d0aa92f1e8e8dc816ee7ece34e440a6be46b38f8b2a475cc2
+ImagePacks2\sprite_c.NPK (不存在)
+Compare-E2eGameFiles -Version 1.0.2 -ExtraPaths sprite_c：0 处不一致

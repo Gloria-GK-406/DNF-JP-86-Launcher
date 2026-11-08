@@ -1,0 +1,32 @@
+﻿[
+    {
+        "versions":  [
+                         {
+                             "text":  "1.0.0启动器 2026-11-09",
+                             "selected":  true
+                         },
+                         {
+                             "text":  "1.0.0游戏 2026-11-09",
+                             "selected":  false
+                         }
+                     ],
+        "detailTitle":  "1.0.0",
+        "notes":  "首个启动器版本",
+        "empty":  null
+    },
+    {
+        "versions":  [
+                         {
+                             "text":  "1.0.0启动器 2026-11-09",
+                             "selected":  true
+                         },
+                         {
+                             "text":  "1.0.0游戏 2026-11-09",
+                             "selected":  false
+                         }
+                     ],
+        "detailTitle":  "1.0.0",
+        "notes":  "首个启动器版本",
+        "empty":  null
+    }
+]

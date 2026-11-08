@@ -58,6 +58,9 @@ public enum ServerProbeOutcome
 /// <summary>一次状态接口调用的结果。</summary>
 public sealed record ServerProbeResult
 {
+    /// <summary>token 被拒时的原因：后台"状态"一行与概览横幅原样显示，与其他失败原因一样是中文短句。</summary>
+    public const string TokenRejectedDetail = "token 被拒（401）";
+
     public required ServerProbeOutcome Outcome { get; init; }
 
     /// <summary><see cref="ServerProbeOutcome.Ok"/> 时为校验通过的状态。</summary>
@@ -73,7 +76,7 @@ public sealed record ServerProbeResult
         new() { Outcome = ServerProbeOutcome.Ok, Status = status, Json = json };
 
     public static ServerProbeResult TokenRejected() =>
-        new() { Outcome = ServerProbeOutcome.TokenRejected, Detail = "token" };
+        new() { Outcome = ServerProbeOutcome.TokenRejected, Detail = TokenRejectedDetail };
 
     public static ServerProbeResult NotAServer(string detail) =>
         new() { Outcome = ServerProbeOutcome.NotAServer, Detail = detail };

@@ -191,7 +191,7 @@ public sealed class ServerBindingTests : IAsyncLifetime
         this.host.Server.SetMode(MockGameServerMode.Unauthorized);
         var unauthorized = (await this.host.RefreshAsync())!;
         Assert.Equal(ServerHealth.Invalid, unauthorized.Health);
-        Assert.Equal("token", unauthorized.HealthDetail);
+        Assert.Equal("token 被拒（401）", unauthorized.HealthDetail);
         Assert.Equal(this.host.Clock.GetUtcNow(), unauthorized.LastPolledAt);
 
         this.host.Server.SetMode(MockGameServerMode.Invalid);

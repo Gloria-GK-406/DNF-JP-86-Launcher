@@ -1,0 +1,68 @@
+﻿{
+    "view":  "首页",
+    "server":  {
+                   "label":  "服务器正常",
+                   "s":  "ok",
+                   "title":  null
+               },
+    "title":  "发现新版本 1.0.1",
+    "meta":  [
+                 "当前 1.0.0"
+             ],
+    "sub":  [
+                {
+                    "text":  "需下载 14.7 MB · 3 个文件",
+                    "cls":  null
+                }
+            ],
+    "retry":  false,
+    "primary":  {
+                    "text":  "更新",
+                    "disabled":  false
+                },
+    "hint":  "",
+    "banner":  null,
+    "menu":  [
+
+             ],
+    "account":  {
+                    "signedIn":  false,
+                    "who":  null,
+                    "whoNote":  null,
+                    "form":  "账号登录",
+                    "loginButton":  {
+                                        "text":  "登录",
+                                        "disabled":  false
+                                    },
+                    "links":  [
+                                  {
+                                      "text":  "注册账号",
+                                      "disabled":  false
+                                  }
+                              ],
+                    "notice":  null,
+                    "error":  [
+
+                              ]
+                },
+    "news":  {
+                 "slides":  [
+                                "活动 本地测试活动进行中，开启轮播"
+                            ],
+                 "tabs":  [
+                              {
+                                  "text":  "公告",
+                                  "selected":  true
+                              },
+                              {
+                                  "text":  "活动",
+                                  "selected":  false
+                              }
+                          ],
+                 "items":  [
+                               "公告本地测试服开放11/09"
+                           ]
+             },
+    "changelog":  null,
+    "settings":  null
+}

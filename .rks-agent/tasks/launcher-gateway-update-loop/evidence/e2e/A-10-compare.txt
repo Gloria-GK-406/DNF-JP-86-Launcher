@@ -1,0 +1,2 @@
+Compare-E2eGameFiles -Version 1.0.2：0 处不一致
+InstalledVersion 1.0.2

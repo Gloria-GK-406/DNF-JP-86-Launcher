@@ -1,0 +1,3 @@
+Compare-E2eGameFiles -Version 1.0.1 -ExtraPaths 'ImagePacks2/sprite_c.NPK'：0 处不一致
+installed.json sha256=681a606ae943782b9e70fcc75e62c9c1d2231b853b5d00aba90ada11b15647a1
+cdn/manifests/content-1.0.1.json sha256=681a606ae943782b9e70fcc75e62c9c1d2231b853b5d00aba90ada11b15647a1

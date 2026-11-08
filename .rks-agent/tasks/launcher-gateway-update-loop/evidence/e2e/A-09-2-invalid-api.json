@@ -1,0 +1,52 @@
+﻿{
+    "server":  {
+                   "bound":  true,
+                   "name":  "本地测试",
+                   "address":  "http://127.0.0.1:18182/",
+                   "tokenMask":  "••••e1b3",
+                   "boundAt":  "2026-11-08T21:35:03.2701343+00:00",
+                   "health":  "invalid",
+                   "healthDetail":  "缺少 pvfSha256。",
+                   "lastPolledAt":  "2026-11-08T21:46:46.6913441+00:00",
+                   "lastSuccessAt":  "2026-11-08T21:46:46.4600464+00:00",
+                   "lastSuccess":  {
+                                       "version":  "mock",
+                                       "state":  "running",
+                                       "pvfSha256":  "2994d1fb444060315746ac37de90d5f6e7e1dbe7da6fd9de4730cbbbff935acd",
+                                       "online":  0,
+                                       "startedAt":  "2026-11-08T21:35:01.5143493+00:00",
+                                       "launch":  "a21",
+                                       "channel":  {
+                                                       "host":  "127.0.0.1",
+                                                       "port":  7001
+                                                   },
+                                       "gamePorts":  [
+                                                         10010,
+                                                         10011,
+                                                         10100
+                                                     ],
+                                       "login":  "/api/launcher/v1",
+                                       "registration":  true
+                                   },
+                   "maintenance":  false,
+                   "pvf":  {
+                               "serverPvf":  "2994d1fb444060315746ac37de90d5f6e7e1dbe7da6fd9de4730cbbbff935acd",
+                               "clientVersion":  "1.0.1",
+                               "clientPvf":  "2994d1fb444060315746ac37de90d5f6e7e1dbe7da6fd9de4730cbbbff935acd",
+                               "pvfMatch":  true
+                           }
+               },
+    "status":  {
+                   "status":  "unavailable",
+                   "reason":  "server"
+               },
+    "login":  {
+                  "body":  {
+                               "code":  "server_unavailable",
+                               "message":  "服务器暂不可用。"
+                           },
+                  "status":  503
+              },
+    "mockRequestsBefore":  2,
+    "mockRequestsAfter":  2
+}

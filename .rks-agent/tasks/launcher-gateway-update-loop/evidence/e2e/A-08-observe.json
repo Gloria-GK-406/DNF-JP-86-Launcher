@@ -1,0 +1,98 @@
+﻿[
+    {
+        "t":  0,
+        "title":  "没有本地版本记录，请执行检查并修复。",
+        "meta":  [
+
+                 ],
+        "sub":  [
+
+                ],
+        "primary":  "检查并修复",
+        "banner":  null
+    },
+    {
+        "t":  207,
+        "title":  "正在检查更新",
+        "meta":  [
+
+                 ],
+        "sub":  [
+
+                ],
+        "primary":  "检查中…",
+        "banner":  null
+    },
+    {
+        "t":  208,
+        "title":  "正在检查文件",
+        "meta":  [
+
+                 ],
+        "sub":  [
+
+                ],
+        "primary":  "检查中…",
+        "banner":  null
+    },
+    {
+        "t":  210,
+        "title":  "正在检查文件",
+        "meta":  [
+                     "0 / 10 个文件"
+                 ],
+        "sub":  [
+
+                ],
+        "primary":  "检查中…",
+        "banner":  null
+    },
+    {
+        "t":  228,
+        "title":  "正在检查文件",
+        "meta":  [
+                     "10 / 10 个文件"
+                 ],
+        "sub":  [
+
+                ],
+        "primary":  "检查中…",
+        "banner":  null
+    },
+    {
+        "t":  230,
+        "title":  "正在安装更新",
+        "meta":  [
+
+                 ],
+        "sub":  [
+
+                ],
+        "primary":  "安装中…",
+        "banner":  null
+    },
+    {
+        "t":  245,
+        "title":  "正在检查更新",
+        "meta":  [
+
+                 ],
+        "sub":  [
+
+                ],
+        "primary":  "检查中…",
+        "banner":  null
+    },
+    {
+        "t":  251,
+        "title":  "游戏已是最新",
+        "meta":  [
+                     "1.0.1"
+                 ],
+        "sub":  [
+                    "启动器 1.0.0"
+                ],
+        "primary":  "开始游戏",
+        "banner":  null
+    }
+]

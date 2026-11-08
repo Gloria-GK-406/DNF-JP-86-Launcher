@@ -432,10 +432,55 @@ function Get-E2eGameProcesses {
 }
 
 # 结束可执行文件在游戏目录下的全部进程（引导器、启动器、假 DNF.exe），连同 conhost、WebView2 子进程。返回每个进程的结果。
+# DryRun 时只列出（已逐个打开句柄核对），不结束。结束的正是这次选出并核对过的那一组进程；
+# 其中只要有一个既不在 Root 下、也不是 conhost.exe / msedgewebview2.exe，就整组拒绝，什么都不结束。
 function Stop-E2eLauncher {
+    param([switch]$DryRun)
     $context = Get-E2eContext
-    $rows = Select-E2eStopTargets -Table (Get-E2eProcessTable) -Root $context.Root -PathPrefix $context.Env.dirs.game
-    return (Stop-E2eProcessRows -Rows $rows)
+    $rows = @(Select-E2eStopTargets -Table (Get-E2eProcessTable) -Root $context.Root -PathPrefix $context.Env.dirs.game)
+    $foreign = @($rows | Where-Object {
+            -not (Test-E2ePathUnder $_.Path $context.Root) -and
+            ($global:DfoE2eChildWhitelist -notcontains ([string]$_.Name).ToLowerInvariant())
+        })
+    # WebView2 进程还要核对用户数据目录在 Root 下（Start-E2eLauncher 设置的 WEBVIEW2_USER_DATA_FOLDER）。
+    $webViewIds = @($rows | Where-Object { ([string]$_.Name).ToLowerInvariant() -eq 'msedgewebview2.exe' } | ForEach-Object { $_.Pid })
+    if ($webViewIds.Count -gt 0) {
+        $userData = (Join-Path $context.Root 'webview2').TrimEnd('\') + '\'
+        foreach ($process in Get-CimInstance -ClassName Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $webViewIds -contains [int]$_.ProcessId }) {
+            if (-not ([string]$process.CommandLine).Contains($userData)) {
+                $foreign += @($rows | Where-Object { $_.Pid -eq [int]$process.ProcessId })
+            }
+        }
+    }
+    if ($foreign.Count -gt 0) {
+        throw ("拒绝结束：选中了不属于环境的进程：" + (($foreign | ForEach-Object { "{0} ({1}) {2}" -f $_.Name, $_.Pid, $_.Path }) -join '; '))
+    }
+    return (Stop-E2eProcessRows -Rows $rows -DryRun:$DryRun)
+}
+
+# 运行 CDP 驱动 Tool/e2e/launcher_cdp.py。输出是 JSON 时返回解析后的对象，否则返回文本；退出码非 0 时抛出。
+function Invoke-E2eUi {
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
+    $script = Join-Path $global:DfoE2eRepoRoot 'Tool\e2e\launcher_cdp.py'
+    $savedEncoding = [Console]::OutputEncoding
+    $savedIo = $env:PYTHONIOENCODING
+    try {
+        [Console]::OutputEncoding = $global:DfoE2eUtf8
+        $env:PYTHONIOENCODING = 'utf-8'
+        $output = & python $script @Arguments
+        $code = $LASTEXITCODE
+    }
+    finally {
+        [Console]::OutputEncoding = $savedEncoding
+        $env:PYTHONIOENCODING = $savedIo
+    }
+    $text = (@($output) | ForEach-Object { [string]$_ }) -join "`n"
+    if ($code -ne 0) { throw ("launcher_cdp.py {0} 失败（退出码 {1}）：{2}" -f ($Arguments -join ' '), $code, $text) }
+    $trimmed = $text.Trim()
+    if ($trimmed.StartsWith('{') -or $trimmed.StartsWith('[')) {
+        try { return ($trimmed | ConvertFrom-Json) } catch { return $text }
+    }
+    return $text
 }
 
 # 让假 DNF.exe 正常退出（它每 200ms 检查一次 fake-dnf.stop）。

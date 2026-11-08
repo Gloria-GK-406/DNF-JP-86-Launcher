@@ -8,6 +8,7 @@
 - 启动器界面用 **CDP** 驱动：通过 WebView2 远程调试端口读 DOM、点击和截图，见 1.8 节。
 - 运营后台页面用 Claude 的**内置浏览器**操作（也可以手动用任意浏览器操作），见 1.9 节。
 - 文件系统的断言一律比较 sha256。
+- 2026-11-09 的执行记录（TASK-14）：`.rks-agent/tasks/launcher-gateway-update-loop/evidence/e2e/run.md`，截图与取证文件在同一目录。
 
 ## 0. 执行前已知的问题
 
@@ -17,6 +18,7 @@
 | K2 | 本机 18080、18081 被用户的测试服务端（`E:\Project\DNF\.task-evidence\party-290-20261108\server\Dfo.Server.Host.exe`）占用，所以默认端口定为 18180–18183。不要结束那个进程 | 环境启动 | 默认端口再被占用时，启动脚本报"端口 … 已被占用"，用 `-GatewayPort` 等参数换端口。所有地址以 `env.json` 为准 |
 | K3 | 坏版本会触发"回退 → 再次强制更新"的循环（TASK-09 中等用户裁定的问题） | A-13 | A-13 在第 3 次启动之前先发布修复版 1.0.3，循环就此结束；不发布修复版时的循环现象记为已知行为 |
 | K4 | 服务器一直是 ready 时，启动器不重查已是最新的游戏内容（TASK-10 第 2 轮的设计）：只有启动时、开始游戏前、服务器从非 ready 变成 ready 时才重查 | 所有"网关加了新游戏版本后看启动器"的步骤 | 本文统一写成"重启启动器"（`Stop-E2eLauncher`，再 `Start-E2eLauncher`） |
+| K5 | （TASK-14 发现，待裁定）同一字节数，后台按 1024 进制换算，启动器按 1000 进制换算，都标"MB"：1.0.1 的下载量后台显示 14.0 MB、启动器显示 14.7 MB；启动器安装包后台 14.1 MB、启动器横幅 14.8 MB | C-05、C-06 | 按实际记录；C-05 的"需下载 14.7 MB"在后台实际显示为 14.0 MB |
 
 ## 1. 环境
 
@@ -184,7 +186,8 @@
 | | `New-E2eSignedJson -Json -OutFile`、`New-E2eForgedContent [-BaseVersion] [-Version] [-Path]` | 用测试私钥签任意 JSON；构造"签名有效、内容违规"的版本文件 |
 | | `Start-E2eRogueGateway -ContentManifest`、`Stop-E2eRogueGateway` | 冒牌网关，见 A-11 |
 | 游戏目录 | `Start-E2eLauncher [-CdpPort 9333]` | 从游戏目录启动引导器，并打开 WebView2 调试端口 |
-| | `Stop-E2eLauncher`、`Get-E2eGameProcesses` | 结束或列出游戏目录下的进程。结束规则同 1.5 节，返回每个进程的结果 |
+| | `Stop-E2eLauncher [-DryRun]`、`Get-E2eGameProcesses` | 结束或列出游戏目录下的进程。结束规则同 1.5 节，返回每个进程的结果。`-DryRun` 只列出不结束；选中的进程里只要有一个既不在 Root 下、也不是 conhost 或用户数据目录在 `<Root>\webview2` 的 msedgewebview2，就整组拒绝（TASK-14） |
+| 启动器界面 | `Invoke-E2eUi <命令> [参数]` | 调用 `Tool\e2e\launcher_cdp.py`，JSON 输出解析成对象返回，见 1.8 节 |
 | | `Stop-E2eFakeGame`、`Get-E2eFakeGameLaunch` | 写 `fake-dnf.stop`；读 `fake-dnf-launch.json` |
 | | `Get-E2eGameState` | `installed` 版本、未提交的应用记录、`current.json`、引导器 sha256、版本目录、staging 文件 |
 | | `Compare-E2eGameFiles -Version [-ExtraPaths]` | 按某版本逐文件比较 sha256，返回不一致项；为空表示一致 |
@@ -210,7 +213,7 @@
 1. 用 `Start-E2eLauncher -CdpPort 9333` 启动。它设置 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` 与 `WEBVIEW2_USER_DATA_FOLDER=<Root>\webview2` 后启动 `game\DfoLauncher.exe`。
    - 引导器、启动器及其 WebView2 都继承这个变量。
    - 点"立即重启"后新启动的进程同样继承，端口不变。
-2. `GET http://127.0.0.1:9333/json/list`，取 `type` 为 `page`、`url` 以 `https://0.0.0.0/` 开头的那一项的 `webSocketDebuggerUrl`。
+2. `GET http://127.0.0.1:9333/json/list`，取 `type` 为 `page`、`url` 以 `https://0.0.0.1/` 开头的那一项（TASK-14 实测；不是 `0.0.0.0`）的 `webSocketDebuggerUrl`。
    - 进程重启（自更新、回退）后要重新取。
    - 启动后窗口出现需要 2–5 秒，`/json/list` 有结果之前要重试。
 3. 用 websocket 发送 `Runtime.evaluate`（`returnByValue: true`）读取文字、执行点击。截图用 `Page.captureScreenshot`。
@@ -237,7 +240,16 @@
 | 资讯区 | `.news .carousel .slide`、`.news .feed` | 公告与活动两个标签 |
 | 更新日志 | `.sheet.log .vers`、`.chip`（游戏 / 启动器）、`.detail .notes` | |
 
-驱动脚本放在 `Tool/e2e/` 下（TASK-14），便于重跑。
+驱动脚本是 `Tool/e2e/launcher_cdp.py`（TASK-14），在 PowerShell 中经 `Invoke-E2eUi` 调用，也可以直接 `python Tool\e2e\launcher_cdp.py [--port 9333] <命令>`：
+
+| 命令 | 作用 |
+|---|---|
+| `wait-page`、`wait-stable`、`wait-title <正则>`、`wait-js <表达式>` | 等页面出现、等界面稳定（第 4 条）、等标题匹配、等表达式为真；都输出当时的状态 |
+| `state` | 输出上表各元素的文字与状态（JSON） |
+| `click <选择器> [--text 文字]`、`input <选择器> <值>`、`nav <首页\|更新日志\|设置>` | 点击、输入、切换顶部导航 |
+| `shot <文件>` | 截图；扩展名 `.jpg` 时为 JPEG（质量 85） |
+| `watch <秒> [--interval 0.5]` | 按间隔采样，状态变化时输出一行 JSON |
+| `observe`、`log` | 在页面内挂 MutationObserver，记录进度区与横幅的每次变化，再读出。几十毫秒的状态（如"正在检查文件"、本机下载安装包时的横幅进度）采样会漏掉，要用它 |
 
 ### 1.9 运营后台驱动
 
@@ -252,7 +264,7 @@
 | 轮次 | 起环境 | 步骤 |
 |---|---|---|
 | A | `Start-LocalEnvironment.ps1 -Clean`（首轮带构建） | A-01 至 A-13：首次检查、登录与启动、维护、内容更新、PVF 两种不一致、修复、无 `installed.json`、服务端失联与无效、对象 404、路径越界、自更新、回退 |
-| B | `Start-LocalEnvironment.ps1 -Clean -ReuseBuild` | B-01 至 B-04：应用中断后有效版本变化 |
+| B | `Start-LocalEnvironment.ps1 -Clean -ReuseBuild`；A 轮中改过产品代码时去掉 `-ReuseBuild`，让 `bin\` 重新构建 | B-01 至 B-04：应用中断后有效版本变化 |
 | C | `Start-LocalEnvironment.ps1 -Clean -ReuseBuild` | C-01 至 C-09：后台各页面 |
 
 最后执行停止脚本并做残留检查（Z-01）。
@@ -442,7 +454,7 @@ RQ-054 各场景与步骤的对应：
     - `Compare-E2eGameFiles -Version 1.0.1` 为空；
     - `user_extra.NPK` 仍在，哈希不变；
     - `installed.json` 的修改时间变新，内容与 `content-1.0.1.json` 的字节相同。
-- **取证**：`A-07-scanning.png`、CDN 新增的请求、三个文件修复前后的哈希、`installed.json` 的修改时间。
+- **取证**：`A-07-scanning.png`、CDN 新增的请求、三个文件修复前后的哈希、`installed.json` 的修改时间。10 个文件约 18 MB，本机扫描只要十几毫秒，截图和 0.1 秒采样都取不到"正在检查文件"，要用 `observe`、`log` 记录（1.8 节）。
 
 ### A-08 没有 `installed.json` 时的提示
 
@@ -469,12 +481,13 @@ RQ-054 各场景与步骤的对应：
 
   | 子步骤 | 操作 | 预期 |
   |---|---|---|
-  | 9.1 失联 | `Set-E2eMockServer -Mode down`，然后 `Invoke-E2eServerRefresh`；在启动器的进度区点"重试"，或者等 60 秒 | `Get-E2eServer`：`health` 为 `unreachable`，`healthDetail` 为中文分类（如"网络错误"）。status 为 `{"status":"unavailable","reason":"server"}`。启动器胶囊为"服务器不可用"，进度区为"服务器暂不可用"并带"重试"，"开始游戏"处于禁用状态。`Invoke-E2eGatewayLogin` 返回 503 `server_unavailable` |
+  | 9.1 失联 | `Set-E2eMockServer -Mode down`，然后 `Invoke-E2eServerRefresh`；等启动器定时刷新（最多 60 秒）。服务器正常时进度区没有"重试"，进入"服务器暂不可用"之后才有 | `Get-E2eServer`：`health` 为 `unreachable`，`healthDetail` 为中文分类（如"网络错误"）。status 为 `{"status":"unavailable","reason":"server"}`。启动器胶囊为"服务器不可用"，进度区为"服务器暂不可用"并带"重试"，"开始游戏"处于禁用状态。`Invoke-E2eGatewayLogin` 返回 503 `server_unavailable` |
   | 9.2 无效（内容） | `Set-E2eMockServer -Mode invalid`，然后刷新 | `health` 为 `invalid`，status 与启动器表现同 9.1 |
-  | 9.3 无效（token） | `Set-E2eMockServer -Mode unauthorized`，然后刷新 | `health` 为 `invalid`，`healthDetail` 表明 token 被拒；status 与启动器表现同 9.1 |
+  | 9.3 无效（token） | `Set-E2eMockServer -Mode unauthorized`，然后刷新 | `health` 为 `invalid`，`healthDetail` 为"token 被拒（401）"（TASK-14 修正前是英文 `token`）；status 与启动器表现同 9.1 |
   | 9.4 网关不可达 | `Stop-E2eLauncher`；`Set-E2eLauncherBaseUrl -Url 'http://127.0.0.1:1/'`；`Start-E2eLauncher` | 胶囊为"无法连接"，进度区为"无法连接服务器"并带"重试"；资讯区显示"加载失败"。然后 `Set-E2eLauncherBaseUrl`（恢复），点"重试"，胶囊变为"服务器正常" |
 
   每个子步骤后恢复：`Set-E2eMockServer -Mode healthy`，`Invoke-E2eServerRefresh`，然后在启动器里点"重试"。
+  - 9.4 恢复后点进度区"重试"只恢复胶囊与进度区，资讯区仍显示"加载失败"，要点资讯区自己的"重试"（TASK-14 记为已知问题）。
 - **取证**：每个子步骤的截图（`A-09-1-down.png` 等）、`Get-E2eServer` 的输出、登录的响应。mock 服务端的 `/mock/requests` 中，失联和无效期间没有新的登录请求。
 
 ### A-10 对象返回 404 后重新检查
@@ -598,7 +611,7 @@ RQ-054 各场景与步骤的对应：
     - 引导器回退：运行的是 `launcher\app-1.0.1\Dfo.Launcher.exe`，窗口正常显示；
     - `fake-dnf-launch.json` 没有更新，`startedAt` 同第 4 步；
     - 启动器 1.0.1 确认后清理掉 `app-1.0.0`、`app-1.0.2`；
-    - 随后它查到 1.0.3，横幅显示"正在下载启动器 1.0.3"。
+    - 随后它查到 1.0.3，横幅显示"正在下载启动器 1.0.3"。本机下载安装包不到 1 秒，常在 CDP 连上之前就已是"已就绪"，这时以 CDN 中启动器发出的那次 `GET /launcher/Dfo.Launcher-1.0.3-win-x64.zip` 为证。
   - 第 7 步：
     - 运行的是 `app-1.0.3`；
     - `Current` 为 `{1.0.3, 1.0.1, true, 0}`；
@@ -665,14 +678,14 @@ RQ-054 各场景与步骤的对应：
 
 | 步骤 | 操作 | 预期 | 取证 |
 |---|---|---|---|
-| C-01 登录 | 先输入错误密码，再输入 `secrets.json` 中的密码 | 错误时显示"密码错误。"；正确时进入概览 | `C-01-*.png` |
+| C-01 登录 | 先输入错误密码，再输入 `secrets.json` 中的密码 | 错误时显示"密码错误"；正确时进入概览 | `C-01-*.png` |
 | C-02 概览 | 查看 | 服务端"本地测试"状态健康；游戏 1.0.0、启动器 1.0.0；公告 1；进行中活动 1；最近操作记录含绑定、添加版本、公告、活动 | `C-02-overview.png` |
 | C-03 公告 | 添加 5 条公告，共 6 条；第 6 条及以后的行变暗；删除一条，先取消确认，再确认 | 列表按新到旧排列；`GET api/launcher/v2/notices` 只返回最新 5 条；操作记录中有添加与删除 | 截图，以及公开 API 的响应 |
 | C-04 活动 | 新建一个进行中、开启轮播的活动；编辑名称；删除，先确认 | 看板三列按时间归类；公开 API `events` 随之变化 | 截图 |
 | C-05 游戏版本 | 选择 `cdn\manifests\content-1.0.1.json`（1.9 节）→ 预检 → 填写更新内容 → 勾选三项 → 添加 | 预检显示签名 ✓、结构 ✓、版本号 ✓、CDN ✓；新增或变更 3 个、需下载 14.7 MB、不再使用的对象 3 个；不在维护中时显示提醒；添加后弹出旧对象清单（完整地址） | 每一步的截图 |
 | C-06 启动器版本 | 选择 `launcher-1.0.1.json` → 预检 → 添加 | 预检显示签名、版本号、安装包校验通过；列表新增 1.0.1 | 截图 |
 | C-07 服务端 | ① 维护开关：先取消二次确认，开关不变；再确认，变为维护 → 再切回开放。② PVF 横幅：此时有效版本是 1.0.1，而服务端报告的是 v1 的 PVF，所以 PVF 一行带警告图标，悬停显示三行（服务端 sha256、客户端版本号与 sha256、"PVF 不一致，请检查"），概览显示 PVF 横幅；执行 `Set-E2eMockPvf -ContentVersion 1.0.1` 并点"刷新"后，图标与横幅消失。③ 更换绑定：点"更换绑定"，回到预填了名称与地址的表单；先填错误的 token 并提交，弹出确认框，标题为"更换绑定为 本地测试（<表单里的地址>）？"，点取消则什么也不变；再提交并点"确定更换"，表单内显示 token 被拒（`token_rejected`），原绑定不变；最后填 `secrets.json` 中的 token，提交并确认，绑定成功，弹出"已绑定 本地测试"。④ `Set-E2eMockServer -Mode down` 后点刷新，显示失联，其余各项弱化；恢复 healthy | 如左 | 每个子项的截图 |
-| C-08 操作记录 | 翻页 | 倒序；C-03 至 C-07 的操作都在其中 | 截图 |
+| C-08 操作记录 | 翻页。一页 20 条，做完 C-07 只有 19 条左右，不够时先用 `Set-E2eMaintenance` 开、关各一次补足 | 倒序；C-03 至 C-07 的操作都在其中 | 截图 |
 | C-09 深浅色 | 切换外观 | 两种外观都可读，控制台没有错误 | 截图，以及控制台读数 |
 
 ## 6. 收尾

@@ -1,0 +1,4 @@
+read_console_messages（整次后台会话累计）：
+[error] Failed to load resource: the server responded with a status of 401 (Unauthorized)   ← C-01 故意输错密码
+[error] Failed to load resource: the server responded with a status of 400 (Bad Request)    ← C-07③ 故意用错误 token 绑定
+重新加载页面后，在深色、浅色下各把 6 个页面切换一遍：window error / unhandledrejection 监听 0 条，控制台没有新增消息。

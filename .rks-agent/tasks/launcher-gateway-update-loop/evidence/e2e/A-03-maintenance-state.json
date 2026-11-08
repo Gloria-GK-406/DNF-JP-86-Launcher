@@ -1,0 +1,62 @@
+﻿{
+    "view":  "首页",
+    "server":  {
+                   "label":  "维护中",
+                   "s":  "warn",
+                   "title":  "服务器维护中"
+               },
+    "title":  "服务器维护中",
+    "meta":  [
+
+             ],
+    "sub":  [
+
+            ],
+    "retry":  false,
+    "primary":  {
+                    "text":  "开始游戏",
+                    "disabled":  true
+                },
+    "hint":  "",
+    "banner":  null,
+    "menu":  [
+
+             ],
+    "account":  {
+                    "signedIn":  true,
+                    "who":  "e2e01",
+                    "whoNote":  "已记住账号和密码",
+                    "form":  null,
+                    "loginButton":  null,
+                    "links":  [
+                                  {
+                                      "text":  "切换账号",
+                                      "disabled":  false
+                                  }
+                              ],
+                    "notice":  null,
+                    "error":  [
+
+                              ]
+                },
+    "news":  {
+                 "slides":  [
+                                "活动 本地测试活动进行中，开启轮播"
+                            ],
+                 "tabs":  [
+                              {
+                                  "text":  "公告",
+                                  "selected":  true
+                              },
+                              {
+                                  "text":  "活动",
+                                  "selected":  false
+                              }
+                          ],
+                 "items":  [
+                               "公告本地测试服开放11/09"
+                           ]
+             },
+    "changelog":  null,
+    "settings":  null
+}

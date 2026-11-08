@@ -1,0 +1,16 @@
+﻿[
+    {
+        "method":  "GET",
+        "path":  "/objects/01/0127c342be728054be4ec7451c2bbd97d885bbef0a0fe4bba5effb956d914408",
+        "range":  null,
+        "statusCode":  200,
+        "receivedAt":  "2026-11-08T21:59:33.8647601+00:00"
+    },
+    {
+        "method":  "GET",
+        "path":  "/objects/9b/9b2abd5d5d4eff18693a59866e05f634f0aaf193dbe7b921dc0ab1fc7c905c4c",
+        "range":  null,
+        "statusCode":  200,
+        "receivedAt":  "2026-11-08T21:59:33.8647602+00:00"
+    }
+]
