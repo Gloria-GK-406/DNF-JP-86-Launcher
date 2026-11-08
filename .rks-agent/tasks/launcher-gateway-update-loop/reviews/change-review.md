@@ -5,14 +5,21 @@ criteria: mixed（code + deliverable，含页面）
 target:
   branch: task/launcher-gateway-update-loop
   baseline: 2ab06c0
-  head: e60d76096694ce848d9cea2d7656edb3284d70a5
-  range: 2ab06c0..e60d760（16 个提交，484 个文件）
+  head: 52e6f991ef70b0c9c3cc81663a87b7bb98cffeed
+  range: 2ab06c0..52e6f99（第 1 轮 2ab06c0..e60d760；第 2 轮复审 e60d760..52e6f99，remediation 1）
+  rounds:
+    - round: 1
+      head: e60d76096694ce848d9cea2d7656edb3284d70a5
+      verdict: changes_required
+    - round: 2
+      head: 52e6f991ef70b0c9c3cc81663a87b7bb98cffeed
+      verdict: approved
 governing:
   - TaskContract.md（revision 2，SC-1–SC-12）
   - spec.md（含 Amendments A-1）
   - plan.md
   - Document/LauncherV2-Design.md 第 13、14、15 节
-verdict: changes_required
+verdict: approved
 date: 2026-11-09
 ---
 
@@ -150,3 +157,57 @@ date: 2026-11-09
 - **N-5 约定文档 401 的歧义**：第 2 节写"token 缺失或不匹配时服务端返回 401"（对全部接口），第 4 节又写"服务端返回 401 时只代表账号或密码错误"。服务端换 token 后、网关下次轮询前的一次登录转发，玩家会看到"账号或密码错误"。建议注明登录接口以 `code`（`invalid_credentials`）区分，或 token 错误改用别的状态码。
 - **N-6 玩家可见的错误消息带规则说明**：A-11.2 中启动器显示"files[10] 的路径“../evil.txt”越界或不合法（必须是以 / 分隔的相对路径，不能含 \、:、非法文件名字符、空段、. 或 ..）。"。括号里的规则说明属于解释性文字，对玩家没有用处；该情形只在网关被绕过时出现，影响很小，可改为简短的"更新文件不合法"并把细节写入日志。
 - **N-7 完成验证的证据落盘**：Spec EV-001 要求的 `verification/`（各测试项目运行结果）尚不存在。按 Plan，这在本评审之后的完成验证中产出，届时连同 B-1 修正后的构建与测试输出一起保存。
+
+## 第 2 轮（复审 remediation 1）
+
+```yaml
+kind: rks-review
+round: 2
+target: 52e6f991ef70b0c9c3cc81663a87b7bb98cffeed（e60d760..52e6f99，1 个提交）
+verdict: approved
+```
+
+### 范围与做法
+
+- 读了 `reviews/remediation-1.md` 与 `git diff e60d760..HEAD` 的全部产品代码、测试与文档改动。复审第 1 轮的未解决问题（B-1），并检查 N-2 至 N-6 的修复是否带来新问题。N-1、N-7 按协调方说明由主代理处理，本轮不复审。
+- 本评审亲自复现（HEAD `52e6f99`，工作区只有本文件的改动）：
+  - `dotnet build DNF-JP-86-Launcher.slnx --no-incremental`：0 警告，0 错误。
+  - `dotnet test DNF-JP-86-Launcher.slnx --no-build`：Dfo.Launcher.Tests 163、Dfo.Launcher.Gateway.Tests 328、Dfo.Launcher.Updates.Tests 688，全部通过，0 失败，0 跳过。与 remediation-1 的记录一致。
+- 未运行 e2e 脚本，未结束任何进程。
+
+### B-1：已解决
+
+- **三处用的是同一条规则**：Contracts 新增 `ContentManifestRules.IsAllowedPackageUrl`，实现就是 `IsAllowedObjectBase`。
+  - 网关 `ManifestRules.ValidateLauncher` 改为调用它，宽松的私有 `IsHttpUrl` 已删除。`PreviewAsync` 先做结构校验、后下载，所以被拒时不访问 CDN。
+  - 发布工具：`ReleaseOutput.ParseBaseUrl` 改为由调用方传入共享规则。`LauncherPublisher` 先校验 `--url-base`，拼好的安装包地址在读私钥、写任何产物之前再校验一次。`ContentPublisher` 的 `--object-base` 也改用同一条规则，提前拒绝。
+  - 启动器 `LauncherSelfUpdater.Verify` 改用 `IsAllowedPackageUrl`，原来"按网关同样的规则"那句注释已改为如实描述。
+  - 三处的规则只由一个函数决定，以后改规则不会再分叉。
+- **测试是否充分**：
+  - 共享规则：`ContentManifestRulesTests.PackageUrlRule` 13 例，并断言与 `IsAllowedObjectBase` 结果相同。
+  - 网关：`LauncherUrlRejectedBySharedRuleIsInvalidManifest` 6 例，覆盖非本机 http 两种、查询串、片段、用户信息、ftp。断言 `invalid_manifest`、CDN 请求为 0、没有有效版本。本机 http 被接受由已有测试覆盖。
+  - 发布工具：拒绝 7 例（退出码 2、不写输出目录），本机 http 接受 3 例（含 `[::1]`）。
+  - 启动器：拒绝新增 3 例且断言没有请求安装包，接受 4 例。
+  - remediation-1 记录了变异检查：把规则放宽后，Updates 测试 12 个失败、Gateway 测试 4 个失败。
+  - 这正是第 1 轮指出的缺口，覆盖充分。
+- **对 e2e 的影响**：`Tool/e2e` 只用回环地址，规则不变的部分照常通过，不需要重跑。
+- **设计稿**：14.2 新增"安装包地址的校验位置"一行，14.6 补上 `--url-base`，与代码一致。
+
+### N-2 至 N-6：没有引入阻塞问题
+
+| 项 | 复审结论 |
+|---|---|
+| N-2 | `A-02-fake-dnf-launch.json` 与 `run.md` 中的票据已改为 `<ticket>`，并注明"提交前已打码"，保留了"32 位大写十六进制"这一可核对的事实。流程文档注明 `e2e01`/`Passw0rd-e2e` 只用于 mock。`tasks/TASK-13.md` 第 282 行仍有一张 mock 票据，协调方决定保留：它只在 mock 中有效，接受为残留，不阻塞 |
+| N-3 | TASK-14 末尾追加了更正节，原文未改，与 `run.md` 一致 |
+| N-4 | 设计稿 14.1、14.2、14.4 补了四项残留风险，内容与对应单元的记录一致 |
+| N-5 | 约定文档把 401 拆成两种含义，第 4 节新增 `unauthorized`，第 6 节要求服务端区分。与 mock（401 `unauthorized`）、网关（原样转发）和启动器（`unauthorized` 不清空登录）的实际行为一致，并有 `ForwardingTests.TokenRejectedBeforeNextPollIsForwardedAsUnauthorized` 与 `LauncherShellTests.Token_rejection_from_the_server_is_not_treated_as_wrong_credentials` 固定 |
+| N-6 | 版本文件被拒时，`ContentCheckResult.Message` 改为固定短句"更新文件无效。"（签名无效时为"更新文件的签名无效。"），逐条原因只留在 `Errors`。已确认界面层不读取 `Errors`（产品代码中 `.Errors` 的唯一使用是检查器给它赋值），测试断言 `Message` 不等于任何一条 `Errors`。设计稿 14.5 已记录。引入一处文档不一致，见 R2-1 |
+
+### 非阻塞建议（第 2 轮）
+
+- **R2-1 e2e 流程文档 A-11.2 的预期仍是旧文字**：`Document/LauncherV2-E2E.md` 第 551 行写的是"说明为‘files[10] 的路径“../evil.txt”越界或不合法……’"。N-6 修复后，当前构建在这一步只显示"更新文件无效。"，下次按流程重跑，A-11.2 会被误判为不通过。这不影响产品行为：新行为已由 `PathGuardTests.OutOfBoundsPathShowsShortMessageAndKeepsDetailInErrors` 与 `Content_errors_show_the_updater_message_with_retry` 覆盖。所以不阻塞，但建议交付前改成"说明为‘更新文件无效。’"，并在 `run.md` 的 A-11.2 备注一句：该截图早于 N-6 的修复。
+- **R2-2 修复记录的元数据过时**：`reviews/remediation-1.md` 的 frontmatter 仍写"工作区改动，未提交"、正文写"未 commit"，实际已提交为 `52e6f99`。建议补一行提交号。
+- **R2-3 发布工具 `--object-base` 的退出码变了**：非本机 http 的 `--object-base` 由退出码 1 变为 2（用法错误），更早拒绝且不读源目录。这是改进；`Tool/e2e` 只用回环地址，不受影响。如果有外部脚本依赖旧退出码需要知道，否则无需处理。
+
+### 结论
+
+第 1 轮唯一的阻塞问题 B-1 已解决，三处共用同一条规则，测试覆盖了网关、发布工具、启动器和规则本身。N-2 至 N-6 的修复没有引入阻塞问题。第 1 轮对 SC-1 至 SC-12、RQ/AC 的逐条结论不变：SC-5、RQ-014、RQ-021 原先附带的 B-1 保留意见撤销，RQ-061 由"基本满足"改为满足。本轮结论为 **approved**，只针对评审范围内的代码与文档；N-1（向用户说明）与 N-7（完成验证落盘）仍由主代理在后续阶段完成，评审通过不能代替完成验证。

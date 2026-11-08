@@ -149,7 +149,7 @@
 | 操作 | `Stop-E2eLauncher`（DryRun 与实际相同，7 个）；`Start-E2eRogueGateway -ContentManifest forged\content-9.0.0.json`（`http://127.0.0.1:18183/`）；`Set-E2eLauncherBaseUrl -Url $rogue`；N = 24；`Start-E2eLauncher`。恢复：`Stop-E2eLauncher`（7 个）、`Set-E2eLauncherBaseUrl`；冒牌网关先用 `Select-E2eStopTargets` + `Stop-E2eProcessRows -DryRun` 预览（conhost 12676、`bin\mocks\Dfo.Launcher.Mocks.exe` 53404、cmd 26368），再 `Stop-E2eRogueGateway` 结束同样 3 个，18183 关闭 |
 | 预期 | 见流程 A-11 11.2 |
 | 实际 | 进度区"无法检查更新"，说明"files[10] 的路径“../evil.txt”越界或不合法（必须是以 / 分隔的相对路径，不能含 \、:、非法文件名字符、空段、. 或 ..）。"（class `bad`），带"重试"；胶囊"服务器正常"（ok）；"开始游戏" disabled；mock CDN 新增 0 条；`<Root>\evil.txt` 不存在；`Compare-E2eGameFiles -Version 1.0.2` 0 处 |
-| 证据 | `A-11-2-rejected.jpg`/`-state.json`、`A-11-2-checks.txt` |
+| 证据 | `A-11-2-rejected.jpg`/`-state.json`、`A-11-2-checks.txt`（截图与状态早于 remediation 1：当时界面显示的是长消息，修复后改为"更新文件无效。"，由单元测试覆盖） |
 | 结论 | 通过 |
 
 ### A-12 启动器强制自更新并重启（引导器随包更新）

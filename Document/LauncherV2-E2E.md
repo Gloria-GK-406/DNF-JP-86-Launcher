@@ -548,7 +548,7 @@ RQ-054 各场景与步骤的对应：
   4. 恢复：`Stop-E2eLauncher`，`Set-E2eLauncherBaseUrl`，`Stop-E2eRogueGateway`。
 - **预期**：
   - 第 3 步：
-    - 进度区为"无法检查更新"，说明为"files[10] 的路径“../evil.txt”越界或不合法……"，并带"重试"；
+    - 进度区为"无法检查更新"，说明为"更新文件无效。"（详细原因只在内部字段，不显示；remediation 1 起），并带"重试"；
     - 胶囊为"服务器正常"，因为冒牌网关返回的 status 是 ready；
     - "开始游戏"处于禁用状态；
     - mock CDN 没有新增对象请求；

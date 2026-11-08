@@ -3,7 +3,7 @@ kind: rks-remediation
 review: reviews/change-review.md
 round: 1
 branch: task/launcher-gateway-update-loop
-base: e60d76096694ce848d9cea2d7656edb3284d70a5（工作区改动，未提交）
+base: e60d76096694ce848d9cea2d7656edb3284d70a5；修复已提交为 52e6f99
 date: 2026-11-09
 scope: B-1、N-2、N-3、N-4、N-5、N-6（N-1、N-7 由主代理处理）
 ---
