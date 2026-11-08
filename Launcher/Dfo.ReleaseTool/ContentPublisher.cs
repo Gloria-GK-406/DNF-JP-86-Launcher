@@ -62,7 +62,7 @@ public sealed class ContentPublisher
     {
         ArgumentNullException.ThrowIfNull(options);
         var version = ReleaseOutput.ParseVersion(options.Version);
-        var objectBase = ReleaseOutput.ParseBaseUrl(options.ObjectBase, "object-base") + "/";
+        var objectBase = ReleaseOutput.ParseBaseUrl(options.ObjectBase, "object-base", ContentManifestRules.IsAllowedObjectBase) + "/";
         var protect = CreateProtectMatcher(
             options.Protect is { Count: > 0 } patterns ? patterns : ProtectMatcher.DefaultPatterns);
         var signer = ReleaseOutput.LoadSigner(options.KeyPath);

@@ -422,7 +422,10 @@ public sealed class LauncherSelfUpdater
             Message = message,
         });
 
-    /// <summary>验签并按网关同样的规则校验内容；安装包地址须是 https，http 只允许本机（与版本文件的 <c>objectBase</c> 同一规则）。</summary>
+    /// <summary>
+    /// 验签后校验内容：版本号合法；安装包地址符合共享的 <see cref="ContentManifestRules.IsAllowedPackageUrl"/>
+    /// （网关添加启动器版本、发布工具的 <c>--url-base</c> 调用的是同一条规则）；sha256 为 64 位十六进制；大小为正。
+    /// </summary>
     private (LauncherManifest? Manifest, string? ErrorCode, string? Message) Verify(string? json)
     {
         var parsed = SignedDocument.Parse<LauncherManifest>(json, this.trust.Verifier!);
@@ -435,7 +438,7 @@ public sealed class LauncherSelfUpdater
         return manifest is not null
             && ReleaseVersion.TryParse(manifest.Version, out _)
             && LauncherVersion.IsValid(manifest.Version)
-            && ContentManifestRules.IsAllowedObjectBase(manifest.Url)
+            && ContentManifestRules.IsAllowedPackageUrl(manifest.Url)
             && ContentManifestRules.IsSha256(manifest.Sha256)
             && manifest.Size > 0
                 ? (manifest, null, null)

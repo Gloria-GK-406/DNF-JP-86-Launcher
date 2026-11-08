@@ -75,6 +75,24 @@ public sealed class ForwardingTests : IAsyncLifetime
         Assert.Equal(401, Assert.Single(this.host.Server.Requests).StatusCode);
     }
 
+    /// <summary>
+    /// N-5：服务端换了 token、网关下次轮询之前，转发的登录收到 401 <c>unauthorized</c>，原样返回，
+    /// 与账号密码错误的 401 <c>invalid_credentials</c> 只能靠 <c>code</c> 区分（约定文档第 2、4 节）。
+    /// </summary>
+    [Fact]
+    public async Task TokenRejectedBeforeNextPollIsForwardedAsUnauthorized()
+    {
+        await this.ReadyAsync();
+        this.host.Server.AddAccount("player1", "secret-1");
+        this.host.Server.SetMode(MockGameServerMode.Unauthorized);
+
+        using var response = await this.PostAsync(GatewayRoutes.Login, new CredentialsRequest("player1", "secret-1"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("unauthorized", (await TestData.ReadErrorAsync(response)).Code);
+        Assert.Equal(401, Assert.Single(this.host.Server.Requests).StatusCode);
+    }
+
     [Fact]
     public async Task ErrorBodyIsReturnedByteForByte()
     {

@@ -184,6 +184,7 @@ public sealed class ContentUpdateCheckerTests : IDisposable
 
         Assert.Equal(ContentCheckStatus.InvalidManifest, result.Status);
         Assert.Equal(ContentCheckResult.InvalidSignatureCode, result.ErrorCode);
+        Assert.Equal(ContentCheckResult.InvalidSignatureMessage, result.Message);
         Assert.Null(result.Target);
         Assert.Equal(before, this.game.Snapshot());
     }

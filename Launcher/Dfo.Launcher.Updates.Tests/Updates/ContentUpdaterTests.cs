@@ -530,6 +530,7 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
         var invalid = await updater.CheckAsync(CancellationToken.None);
         Assert.Equal(InvalidManifest, invalid.State);
         Assert.Equal("invalid_signature", invalid.ErrorCode);
+        Assert.Equal(ContentCheckResult.InvalidSignatureMessage, invalid.Message);
         Assert.False(updater.CanStartGame);
 
         var unreachable = new ContentUpdater(

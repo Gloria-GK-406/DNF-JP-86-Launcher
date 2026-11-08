@@ -30,10 +30,17 @@ public static class LauncherPublisher
     {
         ArgumentNullException.ThrowIfNull(options);
         var version = ReleaseOutput.ParseVersion(options.Version).ToString();
-        var urlBase = ReleaseOutput.ParseBaseUrl(options.UrlBase, "url-base");
-        var signer = ReleaseOutput.LoadSigner(options.KeyPath);
-
+        var urlBase = ReleaseOutput.ParseBaseUrl(options.UrlBase, "url-base", ContentManifestRules.IsAllowedPackageUrl);
         var fileName = GetPackageFileName(version);
+
+        // 拼好的安装包地址在写出任何产物前再按同一规则查一次：网关与启动器校验的是它，而不是 --url-base。
+        var url = $"{urlBase}/launcher/{fileName}";
+        if (!ContentManifestRules.IsAllowedPackageUrl(url))
+        {
+            throw new UsageException($"由 --url-base 拼出的安装包地址不合法：{url}");
+        }
+
+        var signer = ReleaseOutput.LoadSigner(options.KeyPath);
         var packagePath = Path.Combine(options.Output, "launcher", fileName);
         var manifestPath = GetManifestPath(options.Output, version);
         ReleaseOutput.EnsureAbsent(packagePath);
@@ -72,7 +79,7 @@ public static class LauncherPublisher
         var manifest = new LauncherManifest
         {
             Version = version,
-            Url = $"{urlBase}/launcher/{fileName}",
+            Url = url,
             Sha256 = sha256,
             Size = size,
         };

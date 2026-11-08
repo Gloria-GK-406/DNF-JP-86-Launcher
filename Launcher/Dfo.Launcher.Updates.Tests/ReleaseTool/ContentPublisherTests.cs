@@ -173,8 +173,9 @@ public sealed class ContentPublisherTests
             "content", "--source", workspace.Client, "--version", "1.0", "--key", workspace.KeyPath,
             "--out", workspace.Cdn, "--object-base", "http://cdn.example.com/objects/");
 
-        Assert.Equal(ReleaseToolCli.Failure, result.ExitCode);
-        Assert.Contains("objectBase", result.Stderr, StringComparison.Ordinal);
+        // 与网关、启动器同一条规则（ContentManifestRules.IsAllowedObjectBase），在读源目录之前就按用法错误拒绝。
+        Assert.Equal(ReleaseToolCli.UsageError, result.ExitCode);
+        Assert.Contains("错误：--object-base 必须是", result.Stderr, StringComparison.Ordinal);
         Assert.False(Directory.Exists(workspace.Cdn));
     }
 

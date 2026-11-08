@@ -65,6 +65,27 @@ public sealed class ContentManifestRulesTests
     public void ObjectBaseRule(string objectBase, bool expected) =>
         Assert.Equal(expected, ContentManifestRules.IsAllowedObjectBase(objectBase));
 
+    /// <summary>B-1：启动器安装包地址与 <c>objectBase</c> 同一条规则（网关、发布工具、启动器三处共用）。</summary>
+    [Theory]
+    [InlineData("https://cdn.example.com/launcher/Dfo.Launcher-1.0.0-win-x64.zip", true)]
+    [InlineData("http://127.0.0.1:18081/launcher/x.zip", true)]
+    [InlineData("http://localhost/launcher/x.zip", true)]
+    [InlineData("http://[::1]:8080/launcher/x.zip", true)]
+    [InlineData("http://cdn.example.com/launcher/x.zip", false)]
+    [InlineData("http://10.0.0.12/launcher/x.zip", false)]
+    [InlineData("ftp://cdn.example.com/launcher/x.zip", false)]
+    [InlineData("https://cdn.example.com/launcher/x.zip?sig=1", false)]
+    [InlineData("https://cdn.example.com/launcher/x.zip#x", false)]
+    [InlineData("https://user:pass@cdn.example.com/launcher/x.zip", false)]
+    [InlineData("/launcher/x.zip", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void PackageUrlRule(string? url, bool expected)
+    {
+        Assert.Equal(expected, ContentManifestRules.IsAllowedPackageUrl(url));
+        Assert.Equal(ContentManifestRules.IsAllowedObjectBase(url), ContentManifestRules.IsAllowedPackageUrl(url));
+    }
+
     [Fact]
     public void ValidManifestHasNoErrors()
     {

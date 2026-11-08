@@ -256,6 +256,25 @@ public sealed class LauncherShellTests
     }
 
     [Fact]
+    public async Task Token_rejection_from_the_server_is_not_treated_as_wrong_credentials()
+    {
+        // N-5：注册、登录的 401 按 code 区分；unauthorized 是网关与服务端之间的 token 问题，不能让玩家重新输密码。
+        var harness = new ShellHarness();
+        harness.Gateway.Login = new(null, "unauthorized", "token 缺失或不匹配。", null, 401);
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+        shell.SignIn("player", "secret", remember: true);
+
+        await shell.StartGameAsync();
+
+        Assert.True(shell.IsSignedIn);
+        Assert.Null(shell.AccountError);
+        Assert.Equal("token 缺失或不匹配。", shell.LaunchError);
+        Assert.Equal(GameRunState.Idle, shell.Run);
+        Assert.Empty(harness.Game.Launched);
+    }
+
+    [Fact]
     public async Task Field_errors_from_login_are_listed_in_key_order()
     {
         var harness = new ShellHarness();

@@ -68,10 +68,34 @@ public sealed class PathGuardTests : IDisposable
         Assert.Equal(ContentCheckStatus.InvalidManifest, result.Status);
         Assert.Equal(ContentCheckResult.InvalidManifestCode, result.ErrorCode);
         Assert.NotEmpty(result.Errors);
+
+        // 玩家看到的只有一句短话；逐条原因（含规则说明）只留在 Errors 里（N-6）。
+        Assert.Equal(ContentCheckResult.InvalidManifestMessage, result.Message);
+        Assert.DoesNotContain(result.Errors, error => error == result.Message);
         Assert.Null(result.Target);
         Assert.Null(result.Plan);
         Assert.False(result.AllowsGameStart);
         Assert.Equal(before, this.game.Snapshot());
+    }
+
+    /// <summary>
+    /// N-6：e2e A-11.2 的情形（冒牌网关下发路径越界的版本文件）。界面消息是固定短句，
+    /// 带规则说明的原因只在 <see cref="ContentCheckResult.Errors"/>。
+    /// </summary>
+    [Fact]
+    public async Task OutOfBoundsPathShowsShortMessageAndKeepsDetailInErrors()
+    {
+        var node = GameFixture.ManifestNode("1.1", Files());
+        SetPath(node, "../evil.txt");
+        using var client = StubGatewayHandler.ServingContent(this.game.Sign(node)).CreateClient();
+
+        var result = await new ContentUpdateChecker(client, this.game.Trust).CheckAsync(this.game.GameDirectory, CancellationToken.None);
+
+        Assert.Equal("更新文件无效。", result.Message);
+        var detail = Assert.Single(result.Errors);
+        Assert.Contains("../evil.txt", detail, StringComparison.Ordinal);
+        Assert.Contains("必须是以 / 分隔的相对路径", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("evil", result.Message!, StringComparison.Ordinal);
     }
 
     [Fact]

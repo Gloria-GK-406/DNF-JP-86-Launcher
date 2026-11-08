@@ -51,13 +51,13 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
         var verification = ContentManifestVerifier.Verify(remote.Value, trust, gameDirectory);
         if (!verification.Succeeded)
         {
+            // 界面只显示一句短话；逐条原因（含规则说明）只放在 Errors 里，不给玩家看。
+            var invalidSignature = verification.Status == ManifestVerificationStatus.InvalidSignature;
             return new ContentCheckResult
             {
                 Status = ContentCheckStatus.InvalidManifest,
-                ErrorCode = verification.Status == ManifestVerificationStatus.InvalidSignature
-                    ? ContentCheckResult.InvalidSignatureCode
-                    : ContentCheckResult.InvalidManifestCode,
-                Message = verification.Errors.FirstOrDefault(),
+                ErrorCode = invalidSignature ? ContentCheckResult.InvalidSignatureCode : ContentCheckResult.InvalidManifestCode,
+                Message = invalidSignature ? ContentCheckResult.InvalidSignatureMessage : ContentCheckResult.InvalidManifestMessage,
                 Errors = verification.Errors,
             };
         }

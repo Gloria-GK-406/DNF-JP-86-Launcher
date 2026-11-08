@@ -35,14 +35,21 @@ public sealed record ContentCheckResult
     /// <summary><see cref="ContentCheckResult.ErrorCode"/>：签名有效但内容不合规则。</summary>
     public const string InvalidManifestCode = "invalid_manifest";
 
+    /// <summary><see cref="InvalidSignatureCode"/> 时给界面的消息。</summary>
+    public const string InvalidSignatureMessage = "更新文件的签名无效。";
+
+    /// <summary><see cref="InvalidManifestCode"/> 时给界面的消息；具体原因见 <see cref="Errors"/>。</summary>
+    public const string InvalidManifestMessage = "更新文件无效。";
+
     public required ContentCheckStatus Status { get; init; }
 
     /// <summary><see cref="ContentCheckStatus.GatewayError"/>、<see cref="ContentCheckStatus.InvalidManifest"/> 时的错误码。</summary>
     public string? ErrorCode { get; init; }
 
+    /// <summary>给界面的简短中文消息。<see cref="ContentCheckStatus.InvalidManifest"/> 时不含具体原因。</summary>
     public string? Message { get; init; }
 
-    /// <summary><see cref="ContentCheckStatus.InvalidManifest"/> 时的具体原因。</summary>
+    /// <summary><see cref="ContentCheckStatus.InvalidManifest"/> 时的具体原因（含规则说明），只供日志与排查，不显示给玩家。</summary>
     public IReadOnlyList<string> Errors { get; init; } = [];
 
     /// <summary>目标版本文件：<see cref="ContentCheckStatus.NeedsRepair"/>、<see cref="ContentCheckStatus.UpToDate"/>、

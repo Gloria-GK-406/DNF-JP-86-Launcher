@@ -193,6 +193,13 @@ public static class ContentManifestRules
         && uri.Query.Length == 0
         && uri.Fragment.Length == 0;
 
+    /// <summary>
+    /// 启动器配置（<see cref="LauncherManifest"/>）的安装包地址 <c>url</c>：规则与 <see cref="IsAllowedObjectBase"/> 相同。
+    /// 网关添加启动器版本、发布工具的 <c>--url-base</c>、启动器自更新都调用这一份，
+    /// 网关接受的启动器版本，启动器不会因地址不合规则而拒绝。
+    /// </summary>
+    public static bool IsAllowedPackageUrl(string? text) => IsAllowedObjectBase(text);
+
     /// <summary>主机是 <c>localhost</c> 或回环 IP。</summary>
     public static bool IsLoopback(Uri uri)
     {

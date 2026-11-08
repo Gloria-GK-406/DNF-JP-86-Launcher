@@ -337,6 +337,32 @@ public sealed class AdminVersionApiTests : IAsyncLifetime
         await this.AssertLauncherRejectedAsync(await File.ReadAllTextAsync(published.ManifestPath), AdminErrorCodes.PackageUnavailable);
     }
 
+    /// <summary>
+    /// B-1：启动器配置的 <c>url</c> 按与启动器共用的 <see cref="Dfo.Launcher.Contracts.Manifests.ContentManifestRules.IsAllowedPackageUrl"/> 校验。
+    /// 启动器会拒绝的地址，预检与添加都返回 <c>invalid_manifest</c>，且不下载安装包、不新增版本。
+    /// </summary>
+    [Theory]
+    [InlineData("http://cdn.example.com/launcher/Dfo.Launcher-1.4.0-win-x64.zip")]
+    [InlineData("http://10.0.0.12/launcher/Dfo.Launcher-1.4.0-win-x64.zip")]
+    [InlineData("https://cdn.example.com/launcher/Dfo.Launcher-1.4.0-win-x64.zip?sig=1")]
+    [InlineData("https://cdn.example.com/launcher/Dfo.Launcher-1.4.0-win-x64.zip#x")]
+    [InlineData("https://user:pass@cdn.example.com/launcher/Dfo.Launcher-1.4.0-win-x64.zip")]
+    [InlineData("ftp://cdn.example.com/launcher/Dfo.Launcher-1.4.0-win-x64.zip")]
+    public async Task LauncherUrlRejectedBySharedRuleIsInvalidManifest(string url)
+    {
+        var published = this.workspace.PublishLauncher("1.4.0", new Dictionary<string, byte[]> { ["Dfo.Launcher.exe"] = Encoding.UTF8.GetBytes("launcher") });
+        var node = JsonNode.Parse(await File.ReadAllTextAsync(published.ManifestPath))!.AsObject();
+        node["url"] = url;
+        var signed = this.workspace.Sign(node.ToJsonString());
+        this.workspace.Cdn.ClearRequests();
+
+        var body = await this.AssertLauncherRejectedAsync(signed, AdminErrorCodes.InvalidManifest);
+
+        Assert.Contains("url", (string)body["message"]!, StringComparison.Ordinal);
+        Assert.Empty(this.workspace.Cdn.Requests);
+        Assert.Null(this.host.Get<LauncherVersionService>().GetEffective());
+    }
+
     [Fact]
     public async Task LauncherManifestWithBadSignatureIsRejected()
     {

@@ -14,7 +14,9 @@
 
 - 全部接口使用 `Authorization: Bearer <token>`。
 - token 由服务端配置生成，运营在网关后台绑定服务端时填写，由网关保存；网关保存后不再以明文返回给后台页面。
-- token 缺失或不匹配时服务端返回 401。服务端更换 token 后，网关在下次轮询时收到 401，判定为"无效"，需运营重新绑定。
+- token 缺失或不匹配时服务端返回 401。两类接口的 401 含义不同：
+  - 状态接口（第 3 节）：401 只表示 token 错误。服务端更换 token 后，网关在下次轮询时收到 401，判定为"无效"，需运营重新绑定。
+  - 注册、登录接口（第 4 节）：401 可能是 token 错误，也可能是账号或密码错误，按响应体的 `code` 区分：`unauthorized` 为 token 错误，`invalid_credentials` 为账号或密码错误。
 - 服务端地址必须只对网关可达（内网或防火墙白名单）。网关与服务端在同一内网时可以用 HTTP；跨公网时必须用 HTTPS。
 - **绑定地址**只含 `scheme://host:port`（或 `scheme://域名`），不带路径。状态接口路径 `internal/v1/status` 与 `login` 字段都相对于这个地址的根拼接。
 - 服务端现有的凭据接口传输限制（非 HTTPS 且非 loopback 的注册、登录返回 400 `secure_transport_required`）对带有效网关 token 的请求放行，见第 6 节第 2 条；否则网关经内网 HTTP 转发的注册、登录会全部失败。
@@ -69,7 +71,7 @@ Authorization: Bearer <token>
 | 响应 | 含义 |
 |---|---|
 | 200 且内容合法 | 正常 |
-| 401 | token 缺失或不匹配。响应体不作要求。 |
+| 401 | token 缺失或不匹配（状态接口的 401 只有这一种含义）。响应体不作要求。 |
 | 200 但内容不合法 | 不是合法的服务端（JSON 非法、必填字段缺失、类型或取值不符第 3.1 节） |
 | 其他状态码（含 3xx、404、5xx） | 不是合法的服务端。网关不跟随跳转。 |
 | 连接失败、超时 | 服务端不可达 |
@@ -121,6 +123,7 @@ Content-Type: application/json
 | 状态码 | `code` | 场景 |
 |---|---|---|
 | 400 | `invalid_request` | 请求字段无效，可带 `fieldErrors` |
+| 401 | `unauthorized` | token 缺失或不匹配（注册、登录都可能返回；第 6 节第 2 条） |
 | 401 | `invalid_credentials` | 登录时账号或密码错误 |
 | 400 | `secure_transport_required` | 凭据请求未经 HTTPS 且不来自 loopback（第 6 节第 2 条改动后，带有效网关 token 的请求不会再收到） |
 | 409 | `account_exists` | 注册时账号已存在 |
@@ -133,7 +136,7 @@ Content-Type: application/json
 - 转发时带绑定的 Bearer token 与 `X-Forwarded-For`（启动器客户端的 IP）。
 - 服务端返回的状态码与响应体原样返回给启动器，包括错误响应。登录响应中的 `channel` 由服务端给出，网关不改写。
 - 网关不记录、不缓存密码与票据。
-- 服务端返回 401 时只代表账号或密码错误，不影响网关对服务端健康的判定（健康只由状态接口决定）。
+- 注册、登录返回 401 时，网关同样原样转发，不区分原因，也不据此改变对服务端健康的判定（健康只由状态接口决定）。启动器按 `code` 区分：`invalid_credentials` 提示账号或密码错误；`unauthorized`（服务端换了 token、网关下次轮询前的转发会遇到）不当作账号或密码错误，显示服务端给出的消息。
 
 ## 5. 兼容规则
 
@@ -144,7 +147,7 @@ Content-Type: application/json
 ## 6. 服务端仓需要的改动
 
 1. 新增 `GET /internal/v1/status`，返回第 3.1 节字段，并做 Bearer token 认证：token 由服务端配置生成，比较时用常量时间比较。
-2. `/api/launcher/v1/register`、`/api/launcher/v1/login` 只对网关开放：要求同一个 Bearer token（并在网络层只允许网关访问）。只有认证通过的请求才采信 `X-Forwarded-For` 作为客户端 IP。现有 `CredentialTransportGateMiddleware`（`Dfo.Server.HttpApi/HttpApiApplicationExtensions.cs`）要对 token 认证通过的请求放行，不再要求 HTTPS 或 loopback；网关与服务端跨公网时仍须部署 HTTPS。token 认证必须在该中间件判断之前完成（或在中间件内完成），否则它无法区分已认证的网关请求。
+2. `/api/launcher/v1/register`、`/api/launcher/v1/login` 只对网关开放：要求同一个 Bearer token（并在网络层只允许网关访问），token 缺失或不匹配时返回 401 `unauthorized`，不能用 `invalid_credentials`。只有认证通过的请求才采信 `X-Forwarded-For` 作为客户端 IP。现有 `CredentialTransportGateMiddleware`（`Dfo.Server.HttpApi/HttpApiApplicationExtensions.cs`）要对 token 认证通过的请求放行，不再要求 HTTPS 或 loopback；网关与服务端跨公网时仍须部署 HTTPS。token 认证必须在该中间件判断之前完成（或在中间件内完成），否则它无法区分已认证的网关请求。
 3. `pvfSha256` 复用 GM 接口 `server-info` 的计算（`Dfo.Server.GmWeb/GmServerInfoEndpoints.cs` 中的 `archive.Sha256Async`）。
 4. `channel` 与登录响应使用同一份 Channel 公共地址配置；`admin` 取 GM 后台的监听地址；`registration` 取注册开关配置。
 5. 启动器 v2 不再调用 `/api/launcher/v1/bootstrap`，其信息由状态接口经网关提供。

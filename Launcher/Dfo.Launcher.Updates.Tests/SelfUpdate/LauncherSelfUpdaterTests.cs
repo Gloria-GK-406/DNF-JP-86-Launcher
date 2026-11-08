@@ -147,9 +147,12 @@ public sealed class LauncherSelfUpdaterTests
     public static TheoryData<string> InvalidContents => new()
     {
         "http://cdn.example.com/launcher/x.zip",
+        "http://10.0.0.12/launcher/x.zip",
         "https://user:pass@cdn.example.com/launcher/x.zip",
         "https://cdn.example.com/launcher/x.zip?token=1",
+        "https://cdn.example.com/launcher/x.zip#x",
         "ftp://cdn.example.com/launcher/x.zip",
+        "/launcher/x.zip",
         "sha:XYZ",
         "size:0",
         "version:1.1.0-beta",
@@ -175,6 +178,26 @@ public sealed class LauncherSelfUpdaterTests
         Assert.Equal(LauncherSelfUpdateState.InvalidManifest, snapshot.State);
         Assert.Equal(LauncherSelfUpdateErrors.InvalidManifest, snapshot.ErrorCode);
         Assert.False(snapshot.BlocksLogin);
+        Assert.Empty(scenario.PackageRequests());
+    }
+
+    /// <summary>B-1：安装包地址按共享的 <see cref="ContentManifestRules.IsAllowedPackageUrl"/> 放行 https 与本机 http。</summary>
+    [Theory]
+    [InlineData("https://cdn.example.com/launcher/x.zip")]
+    [InlineData("http://127.0.0.1:18081/launcher/x.zip")]
+    [InlineData("http://localhost/launcher/x.zip")]
+    [InlineData("http://[::1]:8080/launcher/x.zip")]
+    public async Task AllowedPackageUrlPassesVerification(string url)
+    {
+        Assert.True(ContentManifestRules.IsAllowedPackageUrl(url));
+        await using var scenario = await SelfUpdateScenario.StartAsync();
+        scenario.Serve(scenario.Sign(Manifest("1.1.0") with { Url = url }));
+
+        var snapshot = await scenario.CreateUpdater().CheckAsync(CancellationToken.None);
+
+        Assert.Equal(LauncherSelfUpdateState.UpdateRequired, snapshot.State);
+        Assert.Equal("1.1.0", snapshot.TargetVersion);
+        Assert.Null(snapshot.ErrorCode);
     }
 
     [Fact]

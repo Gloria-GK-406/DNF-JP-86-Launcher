@@ -81,6 +81,54 @@ public sealed class LauncherPublisherTests
         Assert.False(workspace.Verifier.Verify(json.Replace("cdn.example.com", "evil.example.com", StringComparison.Ordinal)));
     }
 
+    /// <summary>
+    /// B-1：<c>--url-base</c> 按网关与启动器共用的 <see cref="ContentManifestRules.IsAllowedPackageUrl"/> 校验，
+    /// 不合格时用法错误退出，不写安装包与配置文件。
+    /// </summary>
+    [Theory]
+    [InlineData("http://cdn.example.com")]
+    [InlineData("http://10.0.0.12:8080/cdn")]
+    [InlineData("https://cdn.example.com/cdn?sig=1")]
+    [InlineData("https://cdn.example.com/cdn#x")]
+    [InlineData("https://user:pass@cdn.example.com")]
+    [InlineData("ftp://cdn.example.com")]
+    [InlineData("cdn.example.com")]
+    public void UrlBaseRejectedBySharedRuleWritesNothing(string urlBase)
+    {
+        Assert.False(ContentManifestRules.IsAllowedPackageUrl(urlBase));
+        using var workspace = new ReleaseWorkspace();
+        var source = workspace.PathOf("publish");
+        ReleaseWorkspace.WriteFile(source, "Dfo.Launcher.exe", ReleaseWorkspace.Random(128));
+
+        var result = workspace.Run(
+            "launcher", "--source", source, "--version", "1.4.0", "--key", workspace.KeyPath,
+            "--out", workspace.Cdn, "--url-base", urlBase);
+
+        Assert.Equal(ReleaseToolCli.UsageError, result.ExitCode);
+        Assert.Contains("错误：--url-base 必须是", result.Stderr, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(workspace.Cdn));
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1:18081")]
+    [InlineData("http://localhost/cdn/")]
+    [InlineData("http://[::1]:8080")]
+    public void LoopbackHttpUrlBaseIsAccepted(string urlBase)
+    {
+        using var workspace = new ReleaseWorkspace();
+        var source = workspace.PathOf("publish");
+        ReleaseWorkspace.WriteFile(source, "Dfo.Launcher.exe", ReleaseWorkspace.Random(128));
+
+        var result = workspace.Run(
+            "launcher", "--source", source, "--version", "1.4.0", "--key", workspace.KeyPath,
+            "--out", workspace.Cdn, "--url-base", urlBase);
+
+        Assert.True(result.ExitCode == 0, result.Stderr);
+        var manifest = ReadManifest(workspace, "1.4.0");
+        Assert.Equal($"{urlBase.TrimEnd('/')}/launcher/Dfo.Launcher-1.4.0-win-x64.zip", manifest.Url);
+        Assert.True(ContentManifestRules.IsAllowedPackageUrl(manifest.Url));
+    }
+
     [Fact]
     public void NonZipFileInputIsRejected()
     {

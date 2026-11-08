@@ -1,5 +1,6 @@
 using System.Text;
 using Dfo.Launcher.Contracts;
+using Dfo.Launcher.Contracts.Manifests;
 using Dfo.Launcher.Contracts.Signing;
 
 namespace Dfo.ReleaseTool;
@@ -37,15 +38,17 @@ internal static class ReleaseOutput
         }
     }
 
-    /// <summary>校验 http/https 绝对地址，返回去掉末尾 <c>/</c> 的形式。</summary>
-    public static string ParseBaseUrl(string text, string optionName)
+    /// <summary>
+    /// 按网关与启动器共用的地址规则（<paramref name="isAllowed"/>，来自 <see cref="ContentManifestRules"/>）校验 CDN 地址，
+    /// 返回去掉末尾 <c>/</c> 的形式。不合格时报用法错误，不写任何产物。
+    /// </summary>
+    public static string ParseBaseUrl(string text, string optionName, Func<string?, bool> isAllowed)
     {
-        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-            || !string.IsNullOrEmpty(uri.Query)
-            || !string.IsNullOrEmpty(uri.Fragment))
+        ArgumentNullException.ThrowIfNull(isAllowed);
+        if (!isAllowed(text))
         {
-            throw new UsageException($"--{optionName} 必须是不带查询串的 http/https 绝对地址：{text}");
+            throw new UsageException(
+                $"--{optionName} 必须是不带查询串、片段与用户信息的 https 绝对地址，http 只允许本机地址：{text}");
         }
 
         return text.TrimEnd('/');

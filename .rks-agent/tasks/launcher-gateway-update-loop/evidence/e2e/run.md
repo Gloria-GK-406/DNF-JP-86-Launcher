@@ -38,7 +38,7 @@
 |---|---|
 | 操作 | 设置 → 游戏 → "保持打开"；"注册账号"填 `e2e01` / `Passw0rd-e2e` ×2 → 注册；登录表单填写、勾选"记住账号和密码" → 登录；点"开始游戏"（同时 `watch` 以 0.2 秒采样）；`Stop-E2eFakeGame` |
 | 预期 | 见流程 A-02 |
-| 实际 | "游戏启动后"按下的是"保持打开"。注册后 `.acct .notice` = "账号注册成功，请登录。"。登录后账号卡显示 `e2e01`、"已记住账号和密码"，主按钮"开始游戏"可用。点击后采样序列：0.89 秒"正在登录并启动游戏"（主按钮"启动中…" disabled）→ 1.13 秒"游戏运行中"（主按钮"游戏运行中" disabled）。`fake-dnf-launch.json`：`workingDirectory` = 游戏目录；`args` 1 个元素 `9?127.0.0.1?7001?100001?D3A4897535ECF3A4FDBF25FB42BE410F?1?0?6?0?2?1???0?0?0?9n2b1c8r3w7y?0?0?0?0?0?2?0?0?0?0?0?0?0?0?0?0?0?4D87`，与流程给出的格式正则全匹配（mId 6 位、票据 32 位大写十六进制）。mock 服务端请求：`/api/launcher/v1/register` 201 `e2e01`、`/api/launcher/v1/login` 200，两条 `authorizationValid` true、`forwardedFor` 127.0.0.1。`Stop-E2eFakeGame` 后 372 ms 假 `DNF.exe` 退出，607 ms 时读到主按钮已回到"开始游戏"（可用），标题"游戏已是最新" |
+| 实际 | "游戏启动后"按下的是"保持打开"。注册后 `.acct .notice` = "账号注册成功，请登录。"。登录后账号卡显示 `e2e01`、"已记住账号和密码"，主按钮"开始游戏"可用。点击后采样序列：0.89 秒"正在登录并启动游戏"（主按钮"启动中…" disabled）→ 1.13 秒"游戏运行中"（主按钮"游戏运行中" disabled）。`fake-dnf-launch.json`：`workingDirectory` = 游戏目录；`args` 1 个元素 `9?127.0.0.1?7001?100001?<ticket>?1?0?6?0?2?1???0?0?0?9n2b1c8r3w7y?0?0?0?0?0?2?0?0?0?0?0?0?0?0?0?0?0?4D87`，与流程给出的格式正则全匹配（mId 6 位、票据 32 位大写十六进制；提交前票据已打码为 `<ticket>`，这里与 `A-02-fake-dnf-launch.json` 相同）。mock 服务端请求：`/api/launcher/v1/register` 201 `e2e01`、`/api/launcher/v1/login` 200，两条 `authorizationValid` true、`forwardedFor` 127.0.0.1。`Stop-E2eFakeGame` 后 372 ms 假 `DNF.exe` 退出，607 ms 时读到主按钮已回到"开始游戏"（可用），标题"游戏已是最新" |
 | 证据 | `A-02-registered.jpg`、`A-02-signed-in.jpg`、`A-02-signed-in-state.json`、`A-02-watch.jsonl`、`A-02-running.jpg`、`A-02-fake-dnf-launch.json`、`A-02-mock-server-requests.json`、`A-02-after-exit.jpg` |
 | 结论 | 通过 |
 | 备注 | 第 4 步中间态的主按钮文字是"启动中…"（流程只写了进度区标题），如实记录 |

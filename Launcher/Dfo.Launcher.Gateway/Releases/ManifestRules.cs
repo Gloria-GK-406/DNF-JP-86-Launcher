@@ -57,7 +57,10 @@ internal static class ManifestRules
     public static List<ReleaseError> ValidateContent(ContentManifest manifest) =>
         Collapse([.. ContentManifestRules.Validate(manifest)]);
 
-    /// <summary>启动器配置的结构：版本号合法；<c>url</c> 是 http/https 绝对地址；sha256 为 64 位十六进制；大小为正。</summary>
+    /// <summary>
+    /// 启动器配置的结构：版本号合法；<c>url</c> 符合共享的 <see cref="ContentManifestRules.IsAllowedPackageUrl"/>
+    /// （启动器自更新也按它校验，两边一致才不会出现网关接受、启动器拒绝的版本）；sha256 为 64 位十六进制；大小为正。
+    /// </summary>
     public static List<ReleaseError> ValidateLauncher(LauncherManifest manifest)
     {
         var messages = new List<string>();
@@ -66,9 +69,9 @@ internal static class ManifestRules
             messages.Add($"版本号“{manifest.Version}”不合法。");
         }
 
-        if (!IsHttpUrl(manifest.Url))
+        if (!ContentManifestRules.IsAllowedPackageUrl(manifest.Url))
         {
-            messages.Add($"url“{manifest.Url}”不是 http/https 绝对地址。");
+            messages.Add($"url“{manifest.Url}”不合法：必须是不带查询串与用户信息的 https 绝对地址，http 只允许本机地址。");
         }
 
         if (!IsSha256(manifest.Sha256))
@@ -88,12 +91,6 @@ internal static class ManifestRules
     public static bool IsSha256(string? value) => ContentManifestRules.IsSha256(value);
 
     public static ReleaseError Invalid(string message) => new(Admin.AdminErrorCodes.InvalidManifest, message);
-
-    private static bool IsHttpUrl(string? text) =>
-        Uri.TryCreate(text, UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-        && !string.IsNullOrEmpty(uri.Host)
-        && uri.Fragment.Length == 0;
 
     private static List<ReleaseError> Collapse(List<string> messages)
     {
