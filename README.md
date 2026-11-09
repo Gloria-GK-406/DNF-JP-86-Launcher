@@ -19,11 +19,13 @@
 | `Launcher/Dfo.Launcher` | 启动器：WPF宿主 + BlazorWebView界面；经网关登录、内容更新、自更新 |
 | `Launcher/Dfo.Launcher.Bootstrapper` | NativeAOT引导器`DfoLauncher.exe`：游戏目录中的固定入口，按`launcher/current.json`启动对应版本，负责确认与回退 |
 | `Launcher/Dfo.Launcher.Updates` | 更新子系统（无UI）：版本检查、列表差异、下载、应用、检查并修复、自更新 |
+| `Launcher/Dfo.Launcher.Standalone` | 单机启动器`DfoLauncherLocal.exe`：直连服务端gate接口注册、登录并启动游戏，不经网关与CDN，自包含发布到游戏目录，见[单机启动器](Document/StandaloneLauncher.md) |
+| `Launcher/Dfo.Launcher.Launching` | 共享启动库：A21启动参数拼装与启动`DNF.exe`，联网版与单机版共用 |
 | `Launcher/Dfo.Launcher.Contracts` | 网关公开API模型、版本文件与启动器配置模型、Ed25519签名与校验、版本文件路径规则，启动器、网关、发布工具共用 |
 | `Launcher/Dfo.Launcher.Gateway` | 启动器网关（ASP.NET Core + SQLite）：公开API`/api/launcher/v2/`、运营后台`/admin/`、维护开关、版本记录、服务端绑定与轮询、登录转发 |
 | `Launcher/Dfo.ReleaseTool` | 发布工具：`keygen`生成密钥对，`content`发布游戏内容（内容寻址对象 + 签名版本文件 + 不再使用的对象清单），`launcher`打包启动器并生成签名配置 |
 | `Launcher/Dfo.Launcher.Mocks`、`Dfo.Launcher.FakeGame` | 测试与本地环境用：mock CDN、mock游戏服务端、假`DNF.exe` |
-| `Launcher/*.Tests` | 启动器（含bUnit组件测试）、网关、更新子系统与发布工具的测试 |
+| `Launcher/*.Tests` | 启动器（含bUnit组件测试）、单机启动器、共享启动库、网关、更新子系统与发布工具的测试 |
 | `Tool/e2e` | 本地e2e环境脚本、操作函数与启动器界面CDP驱动 |
 | `Tool/PvfProxy` | 历史TCP中转/启动工具，不是正式登录器 |
 

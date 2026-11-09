@@ -1,0 +1,40 @@
+{
+ "view": null,
+ "server": {
+  "label": "服务器正常",
+  "s": "ok",
+  "title": null
+ },
+ "title": "服务器正常",
+ "meta": [],
+ "sub": [],
+ "retry": false,
+ "primary": {
+  "text": "开始游戏",
+  "disabled": true
+ },
+ "hint": "请先在右侧登录",
+ "banner": null,
+ "menu": [],
+ "account": {
+  "signedIn": false,
+  "who": null,
+  "whoNote": null,
+  "form": "账号登录",
+  "loginButton": {
+   "text": "登录",
+   "disabled": false
+  },
+  "links": [
+   {
+    "text": "注册账号",
+    "disabled": false
+   }
+  ],
+  "notice": "账号注册成功，请登录。",
+  "error": []
+ },
+ "news": null,
+ "changelog": null,
+ "settings": null
+}
