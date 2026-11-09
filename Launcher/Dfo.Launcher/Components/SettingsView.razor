@@ -66,9 +66,9 @@
     private static readonly (long Limit, string Label)[] RateLimits =
     [
         (0, "不限"),
-        (10_000_000, "10 MB/s"),
-        (5_000_000, "5 MB/s"),
-        (2_000_000, "2 MB/s"),
+        (10 * Format.BytesPerMegabyte, "10 MB/s"),
+        (5 * Format.BytesPerMegabyte, "5 MB/s"),
+        (2 * Format.BytesPerMegabyte, "2 MB/s"),
     ];
 
     private int tab;

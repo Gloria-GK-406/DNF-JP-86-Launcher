@@ -246,8 +246,8 @@ public sealed class LauncherAppTests : IDisposable
         ClickText(app, ".seg button", "5 MB/s");
 
         app.WaitForAssertion(() => Assert.Equal("true", app.FindAll(".seg button").Single(button => button.TextContent == "5 MB/s").GetAttribute("aria-pressed")));
-        Assert.Equal(5_000_000, this.harness.Content.RateLimits[^1]);
-        Assert.Equal(5_000_000, this.harness.Settings.Saved.Single().DownloadRateLimit);
+        Assert.Equal(5_242_880, this.harness.Content.RateLimits[^1]);
+        Assert.Equal(5_242_880, this.harness.Settings.Saved.Single().DownloadRateLimit);
 
         this.harness.Content.RepairResult = new(ContentUpdaterState.Scanning, TargetVersion: "0.2.13",
             Scan: new RepairScanProgress(3, 12, 300, 1200, "Script.pvf"));
@@ -268,7 +268,7 @@ public sealed class LauncherAppTests : IDisposable
         var app = this.Render();
 
         app.WaitForAssertion(() => Assert.Equal("发现新版本 0.2.13", app.Find(".pl b").TextContent));
-        Assert.Equal("需下载 412.6 MB · 37 个文件", app.Find(".sub span").TextContent);
+        Assert.Equal("需下载 393.5 MB · 37 个文件", app.Find(".sub span").TextContent);
         Assert.Empty(app.FindAll(".track"));
 
         Click(app, ".primary");
@@ -286,7 +286,7 @@ public sealed class LauncherAppTests : IDisposable
 
         app.WaitForAssertion(() => Assert.Equal("正在下载 0.2.13", app.Find(".pl b").TextContent));
         Assert.Equal("width:25%", app.Find(".fill").GetAttribute("style"));
-        Assert.Equal(["100.0 MB / 400.0 MB", "20.0 MB/s", "剩余 15 秒"], app.FindAll(".meta span").Select(span => span.TextContent));
+        Assert.Equal(["95.4 MB / 381.5 MB", "19.1 MB/s", "剩余 15 秒"], app.FindAll(".meta span").Select(span => span.TextContent));
         Assert.Equal("暂停", app.Find(".primary").TextContent);
         Assert.Contains("alt", app.Find(".primary").ClassList);
 

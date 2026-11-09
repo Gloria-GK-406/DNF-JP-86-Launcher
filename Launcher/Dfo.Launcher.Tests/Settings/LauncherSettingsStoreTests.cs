@@ -19,8 +19,8 @@ public sealed class LauncherSettingsStoreTests : IDisposable
         await File.WriteAllTextAsync(path, """{"afterLaunch":"Minimize"}""");
         Assert.Equal(new LauncherSettings(AfterLaunchBehavior.Minimize, 0), await store.LoadAsync(CancellationToken.None));
 
-        await store.SaveAsync(new LauncherSettings(AfterLaunchBehavior.KeepOpen, 10_000_000), CancellationToken.None);
-        Assert.Equal(new LauncherSettings(AfterLaunchBehavior.KeepOpen, 10_000_000), await store.LoadAsync(CancellationToken.None));
+        await store.SaveAsync(new LauncherSettings(AfterLaunchBehavior.KeepOpen, 10_485_760), CancellationToken.None);
+        Assert.Equal(new LauncherSettings(AfterLaunchBehavior.KeepOpen, 10_485_760), await store.LoadAsync(CancellationToken.None));
     }
 
     [Theory]

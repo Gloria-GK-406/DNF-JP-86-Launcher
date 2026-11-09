@@ -872,25 +872,25 @@ public sealed class LauncherShellTests
     public async Task Download_limit_is_applied_at_startup_and_changes_take_effect_and_are_saved()
     {
         var harness = new ShellHarness();
-        harness.Settings.Loaded = new LauncherSettings(AfterLaunchBehavior.KeepOpen, 5_000_000);
+        harness.Settings.Loaded = new LauncherSettings(AfterLaunchBehavior.KeepOpen, 5_242_880);
         using var shell = harness.Create();
         await shell.InitializeAsync();
 
-        Assert.Equal(5_000_000, shell.DownloadRateLimit);
-        Assert.Equal([5_000_000L], harness.Content.RateLimits);
+        Assert.Equal(5_242_880, shell.DownloadRateLimit);
+        Assert.Equal([5_242_880L], harness.Content.RateLimits);
 
-        await shell.SetDownloadRateLimitAsync(2_000_000);
+        await shell.SetDownloadRateLimitAsync(2_097_152);
         await shell.SetDownloadRateLimitAsync(3_000_000);
 
-        Assert.Equal([5_000_000L, 2_000_000L], harness.Content.RateLimits);
-        Assert.Equal([new LauncherSettings(AfterLaunchBehavior.KeepOpen, 2_000_000)], harness.Settings.Saved);
+        Assert.Equal([5_242_880L, 2_097_152L], harness.Content.RateLimits);
+        Assert.Equal([new LauncherSettings(AfterLaunchBehavior.KeepOpen, 2_097_152)], harness.Settings.Saved);
     }
 
     [Fact]
     public async Task After_launch_setting_is_loaded_and_saved_with_the_download_limit()
     {
         var harness = new ShellHarness();
-        harness.Settings.Loaded = new LauncherSettings(AfterLaunchBehavior.KeepOpen, 10_000_000);
+        harness.Settings.Loaded = new LauncherSettings(AfterLaunchBehavior.KeepOpen, 10_485_760);
         using var shell = harness.Create();
         await shell.InitializeAsync();
         Assert.Equal(AfterLaunchBehavior.KeepOpen, shell.AfterLaunch);
@@ -898,7 +898,7 @@ public sealed class LauncherShellTests
         await shell.SetAfterLaunchAsync(AfterLaunchBehavior.Minimize);
         await shell.SetAfterLaunchAsync(AfterLaunchBehavior.Minimize);
 
-        Assert.Equal([new LauncherSettings(AfterLaunchBehavior.Minimize, 10_000_000)], harness.Settings.Saved);
+        Assert.Equal([new LauncherSettings(AfterLaunchBehavior.Minimize, 10_485_760)], harness.Settings.Saved);
     }
 
     [Fact]

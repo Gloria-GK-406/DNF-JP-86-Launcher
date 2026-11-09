@@ -19,8 +19,8 @@ public sealed record LauncherSettings(AfterLaunchBehavior AfterLaunch, long Down
     /// <summary>Closing after launch is what the launcher did before settings existed.</summary>
     public static LauncherSettings Default { get; } = new(AfterLaunchBehavior.Close);
 
-    /// <summary>The settings page choices "不限 / 10 MB/s / 5 MB/s / 2 MB/s" (1 MB = 1,000,000 bytes, as shown everywhere else).</summary>
-    public static IReadOnlyList<long> DownloadRateLimits { get; } = [0, 10_000_000, 5_000_000, 2_000_000];
+    /// <summary>The settings page choices "不限 / 10 MB/s / 5 MB/s / 2 MB/s" (1 MB = 1024 × 1024 bytes, as shown everywhere else).</summary>
+    public static IReadOnlyList<long> DownloadRateLimits { get; } = [0, 10L * 1024 * 1024, 5L * 1024 * 1024, 2L * 1024 * 1024];
 
     public static bool IsValidDownloadRateLimit(long value) => DownloadRateLimits.Contains(value);
 }
