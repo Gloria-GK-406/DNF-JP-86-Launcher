@@ -198,8 +198,7 @@ public sealed class ObjectDownloader
                 await Task.WhenAll(items.Select(item => this.RunItemAsync(session, item, slots, stop.Token))).ConfigureAwait(false);
             }
 
-            tracker.Report(force: true);
-            var final = tracker.Snapshot();
+            var final = tracker.ReportFinal();
             if (session.Failure is { } failure)
             {
                 return new DownloadResult(DownloadOutcome.Failed, final)
@@ -808,11 +807,15 @@ public sealed class ObjectDownloader
             }
         }
 
-        public DownloadProgress Snapshot()
+        /// <summary>
+        /// 会话结束时强制汇报一次，并返回这次汇报的快照作为结果的进度：
+        /// 结果与最后一次汇报是同一时刻的同一份数据，速度等随时间变化的字段不会两边不一致。
+        /// </summary>
+        public DownloadProgress ReportFinal()
         {
             lock (this.gate)
             {
-                return this.Build(this.time.GetTimestamp());
+                return this.ReportNow(this.time.GetTimestamp());
             }
         }
 
@@ -824,9 +827,16 @@ public sealed class ObjectDownloader
                 return;
             }
 
+            this.ReportNow(now);
+        }
+
+        private DownloadProgress ReportNow(long now)
+        {
             this.lastReport = now;
             this.samples.Add((now, this.transferred));
-            this.progress?.Report(this.Build(now));
+            var snapshot = this.Build(now);
+            this.progress?.Report(snapshot);
+            return snapshot;
         }
 
         private DownloadProgress Build(long now)

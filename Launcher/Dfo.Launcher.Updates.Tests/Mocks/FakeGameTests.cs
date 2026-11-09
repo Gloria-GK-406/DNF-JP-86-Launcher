@@ -4,6 +4,7 @@ using Dfo.Launcher.Mocks;
 
 namespace Dfo.Launcher.Updates.Tests.Mocks;
 
+[Collection(GameProcessCollection.Name)]
 public sealed class FakeGameTests : IDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);

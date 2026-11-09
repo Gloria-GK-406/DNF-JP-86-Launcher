@@ -14,7 +14,8 @@ public sealed record MockCdnRequest(string Method, string Path, string? Range, i
 
 /// <summary>
 /// mock CDN：把一个目录（通常是发布工具的输出目录）当静态文件托管，支持 Range；
-/// 删除目录里的文件即可模拟 404。记录每个请求的路径、Range 头与状态码。
+/// 删除目录里的文件即可模拟 404（文件以允许删除的方式打开，前一个响应的句柄不会挡住删除，
+/// 见 <see cref="DeletableFileProvider"/>）。记录每个请求的路径、Range 头与状态码。
 /// 请求一到达就记一条（顺序即到达顺序），状态码在响应开始时补到同一条上，
 /// 所以按记录断言请求顺序或条数时，不受响应体何时写完、连接何时被对方放弃的影响。
 /// </summary>
@@ -79,7 +80,7 @@ public sealed class MockCdn : IAsyncDisposable
         app.Use(cdn.RecordAsync);
         app.UseStaticFiles(new StaticFileOptions
         {
-            FileProvider = cdn.fileProvider,
+            FileProvider = new DeletableFileProvider(cdn.fileProvider),
             ServeUnknownFileTypes = true,
             DefaultContentType = "application/octet-stream",
         });

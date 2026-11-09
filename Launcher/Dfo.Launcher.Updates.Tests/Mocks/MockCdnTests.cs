@@ -91,6 +91,27 @@ public sealed class MockCdnTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FileCanBeDeletedWhileAResponseIsStillSendingIt()
+    {
+        // 客户端不读响应体时服务端写不完，文件一直被这个响应打开着；删除仍应成功，之后的请求得到 404。
+        const string LargePath = "objects/la/large";
+        var large = RandomNumberGenerator.GetBytes(32 * 1024 * 1024);
+        this.root.WriteFile(LargePath, large);
+
+        using var slowResponse = await this.client.GetAsync(LargePath, HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, slowResponse.StatusCode);
+
+        File.Delete(this.root.PathOf(LargePath));
+        using (var after = await this.client.GetAsync(LargePath))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
+        }
+
+        // 已开始的响应照常读完删除前的内容。
+        Assert.Equal(large, await slowResponse.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
     public async Task RequestsAreRecordedInArrivalOrderWhileStillInProgress()
     {
         // 32 MiB 远大于本机套接字与 Kestrel 的缓冲：客户端不读响应体时，服务端写不完，第一个请求一直处理中。
