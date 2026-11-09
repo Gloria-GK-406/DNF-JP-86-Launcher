@@ -65,6 +65,38 @@ public sealed class ServerBindingTests : IAsyncLifetime
         this.AssertNothingSaved();
     }
 
+    [Theory]
+    [InlineData(MockGameServerMode.RateLimited, ServerProbeOutcome.TokenRejected, ServerProbeResult.TokenRateLimitedDetail)]
+    [InlineData(MockGameServerMode.NotReady, ServerProbeOutcome.NotReady, ServerProbeResult.NotReadyDetail)]
+    [InlineData(MockGameServerMode.GateDisabled, ServerProbeOutcome.NotAServer, ServerProbeResult.GateDisabledDetail)]
+    public async Task GateRefusalsAreClassified(MockGameServerMode mode, ServerProbeOutcome outcome, string detail)
+    {
+        this.host.Server.SetMode(mode);
+
+        var result = await this.Binding.BindAsync("测试服", this.host.Server.BaseUri.ToString(), GatewayTestHost.Token);
+
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(detail, result.Detail);
+        this.AssertNothingSaved();
+    }
+
+    [Theory]
+    [InlineData(MockGameServerMode.RateLimited, ServerProbeResult.TokenRateLimitedDetail)]
+    [InlineData(MockGameServerMode.NotReady, ServerProbeResult.NotReadyDetail)]
+    [InlineData(MockGameServerMode.GateDisabled, ServerProbeResult.GateDisabledDetail)]
+    public async Task PollingGateRefusalsAreInvalidWithTheirReason(MockGameServerMode mode, string detail)
+    {
+        await this.host.BindAsync();
+        var successJson = this.Binding.GetSnapshot()!.LastSuccessJson;
+
+        this.host.Server.SetMode(mode);
+        var snapshot = (await this.host.RefreshAsync())!;
+
+        Assert.Equal(ServerHealth.Invalid, snapshot.Health);
+        Assert.Equal(detail, snapshot.HealthDetail);
+        Assert.Equal(successJson, snapshot.LastSuccessJson);
+    }
+
     [Fact]
     public async Task InvalidContentIsNotAServer()
     {
@@ -91,7 +123,7 @@ public sealed class ServerBindingTests : IAsyncLifetime
         empty.Delete(recursive: true);
 
         Assert.Equal(ServerProbeOutcome.NotAServer, result.Outcome);
-        Assert.Equal("http 404", result.Detail);
+        Assert.Equal(ServerProbeResult.GateDisabledDetail, result.Detail);
         this.AssertNothingSaved();
     }
 

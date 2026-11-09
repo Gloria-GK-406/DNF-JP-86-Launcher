@@ -250,7 +250,7 @@ public sealed class ContractJsonTests
         Assert.Equal("api/launcher/v2/changelog?page=2&pageSize=20", GatewayRoutes.ChangelogPage(2, 20));
         Assert.Equal("api/launcher/v2/register", GatewayRoutes.Register);
         Assert.Equal("api/launcher/v2/login", GatewayRoutes.Login);
-        Assert.Equal("internal/v1/status", Dfo.Launcher.Contracts.GameServer.GameServerRoutes.Status);
+        Assert.Equal("api/gate/v1/status", Dfo.Launcher.Contracts.GameServer.GameServerRoutes.Status);
     }
 
     private static JsonObject Serialize<T>(T value) =>

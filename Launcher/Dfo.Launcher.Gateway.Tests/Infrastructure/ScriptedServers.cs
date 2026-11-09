@@ -65,7 +65,7 @@ internal sealed class ScriptedServer : IAsyncDisposable
                 Launch = "a21",
                 Channel = new ChannelEndpoint("203.0.113.7", 7101),
                 GamePorts = [10010],
-                Login = "/api/launcher/v1",
+                Login = "/api/gate/v1",
                 Admin = "http://127.0.0.1/gm/",
                 Registration = true,
             },

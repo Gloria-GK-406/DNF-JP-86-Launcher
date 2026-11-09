@@ -50,11 +50,14 @@ public static class AdminErrorCodes
     /// <summary>启动器安装包的 sha256 或大小与配置不符。</summary>
     public const string PackageMismatch = "package_mismatch";
 
-    /// <summary>绑定：服务端返回 401。</summary>
+    /// <summary>绑定：服务端返回 401 或 429。</summary>
     public const string TokenRejected = "token_rejected";
 
     /// <summary>绑定：能连上但不是约定的服务端。</summary>
     public const string NotAServer = "not_a_server";
+
+    /// <summary>绑定：服务端返回 503。</summary>
+    public const string ServerNotReady = "server_not_ready";
 
     /// <summary>绑定：连接失败或超时。</summary>
     public const string Unreachable = "unreachable";

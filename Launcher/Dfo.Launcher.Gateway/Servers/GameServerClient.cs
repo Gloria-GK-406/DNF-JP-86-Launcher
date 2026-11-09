@@ -32,7 +32,7 @@ public sealed class GameServerClient
         this.timeout = TimeSpan.FromSeconds(options.Value.ServerTimeoutSeconds);
     }
 
-    /// <summary>请求 <c>GET {base}internal/v1/status</c> 并按约定分类，不抛连接类异常。</summary>
+    /// <summary>请求 <c>GET {base}api/gate/v1/status</c> 并按约定分类，不抛连接类异常。</summary>
     public async Task<ServerProbeResult> GetStatusAsync(Uri baseAddress, string token, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(baseAddress);
@@ -45,9 +45,16 @@ public sealed class GameServerClient
             using var response = await this.CreateClient()
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token)
                 .ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            switch (response.StatusCode)
             {
-                return ServerProbeResult.TokenRejected();
+                case HttpStatusCode.Unauthorized:
+                    return ServerProbeResult.TokenRejected();
+                case HttpStatusCode.TooManyRequests:
+                    return ServerProbeResult.TokenRejected(ServerProbeResult.TokenRateLimitedDetail);
+                case HttpStatusCode.NotFound:
+                    return ServerProbeResult.NotAServer(ServerProbeResult.GateDisabledDetail);
+                case HttpStatusCode.ServiceUnavailable:
+                    return ServerProbeResult.NotReady();
             }
 
             // 约定只有 200；其他 2xx（含 204）同样不是约定的服务端。

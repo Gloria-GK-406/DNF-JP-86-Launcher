@@ -222,10 +222,10 @@ function Get-E2eAudit {
 
 # ---- mock 游戏服务端 ----
 
-# 切换模式（healthy / unauthorized / invalid / down）、报告的 PVF、注册开关；只给出的项会改。返回当前状态。
+# 切换模式（healthy / unauthorized / invalid / down / ratelimited / notready / gatedisabled）、报告的 PVF、注册开关；只给出的项会改。返回当前状态。
 function Set-E2eMockServer {
     param(
-        [ValidateSet('healthy', 'unauthorized', 'invalid', 'down')][string]$Mode,
+        [ValidateSet('healthy', 'unauthorized', 'invalid', 'down', 'ratelimited', 'notready', 'gatedisabled')][string]$Mode,
         [string]$Pvf,
         $Registration = $null
     )

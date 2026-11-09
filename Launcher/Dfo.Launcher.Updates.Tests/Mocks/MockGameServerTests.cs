@@ -70,7 +70,7 @@ public sealed class MockGameServerTests : IAsyncLifetime
         Assert.True(result.IsValid, string.Join(" ", result.Errors));
         var status = result.Status!;
         Assert.Equal(Pvf, status.PvfSha256);
-        Assert.Equal("/api/launcher/v1", status.Login);
+        Assert.Equal("/api/gate/v1", status.Login);
         Assert.Equal("a21", status.Launch);
         Assert.Equal("mock", status.Version);
         Assert.Equal(new ChannelEndpoint("203.0.113.7", 7101), status.Channel);
@@ -113,6 +113,25 @@ public sealed class MockGameServerTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Unauthorized, status.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(MockGameServerMode.RateLimited, HttpStatusCode.TooManyRequests, "too_many_requests")]
+    [InlineData(MockGameServerMode.NotReady, HttpStatusCode.ServiceUnavailable, "service_unavailable")]
+    [InlineData(MockGameServerMode.GateDisabled, HttpStatusCode.NotFound, "not_found")]
+    public async Task GateRefusalModesAnswerAllThreeEndpoints(MockGameServerMode mode, HttpStatusCode expected, string code)
+    {
+        this.server.SetMode(mode);
+
+        using var status = await this.SendStatusAsync("Bearer " + Token);
+        using var register = await this.PostAsync(RegisterPath, "alice", "secret");
+        using var login = await this.PostAsync(LoginPath, "alice", "secret");
+
+        foreach (var response in new[] { status, register, login })
+        {
+            Assert.Equal(expected, response.StatusCode);
+            Assert.Contains($"\"code\":\"{code}\"", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
     }
 
     [Fact]

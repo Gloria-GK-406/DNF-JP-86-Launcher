@@ -4,7 +4,7 @@ namespace Dfo.Launcher.Contracts.GameServer;
 public static class GameServerRoutes
 {
     /// <summary>状态接口，相对绑定地址，需 <c>Authorization: Bearer {token}</c>。</summary>
-    public const string Status = "internal/v1/status";
+    public const string Status = "api/gate/v1/status";
 
     /// <summary>相对 <see cref="GameServerStatus.Login"/> 的注册子路径。</summary>
     public const string RegisterSuffix = "/register";
@@ -12,10 +12,10 @@ public static class GameServerRoutes
     /// <summary>相对 <see cref="GameServerStatus.Login"/> 的登录子路径。</summary>
     public const string LoginSuffix = "/login";
 
-    /// <summary>由 <c>login</c> 前缀得到注册路径，如 <c>/api/launcher/v1</c> → <c>/api/launcher/v1/register</c>。</summary>
+    /// <summary>由 <c>login</c> 前缀得到注册路径，如 <c>/api/gate/v1</c> → <c>/api/gate/v1/register</c>。</summary>
     public static string RegisterPath(string login) => Combine(login, RegisterSuffix);
 
-    /// <summary>由 <c>login</c> 前缀得到登录路径，如 <c>/api/launcher/v1</c> → <c>/api/launcher/v1/login</c>。</summary>
+    /// <summary>由 <c>login</c> 前缀得到登录路径，如 <c>/api/gate/v1</c> → <c>/api/gate/v1/login</c>。</summary>
     public static string LoginPath(string login) => Combine(login, LoginSuffix);
 
     private static string Combine(string login, string suffix)
@@ -26,7 +26,7 @@ public static class GameServerRoutes
 }
 
 /// <summary>
-/// <c>GET internal/v1/status</c> 的响应（设计稿第 4.3 节）。全部字段可空，由
+/// <c>GET api/gate/v1/status</c> 的响应（设计稿第 4.3 节）。全部字段可空，由
 /// <see cref="GameServerStatusValidator"/> 判定是否合法。
 /// </summary>
 public sealed record GameServerStatus
@@ -52,7 +52,7 @@ public sealed record GameServerStatus
 
     public IReadOnlyList<int>? GamePorts { get; init; }
 
-    /// <summary>注册、登录接口相对绑定地址的路径前缀，以 <c>/</c> 开头，如 <c>/api/launcher/v1</c>。</summary>
+    /// <summary>注册、登录接口相对绑定地址的路径前缀，以 <c>/</c> 开头，如 <c>/api/gate/v1</c>。</summary>
     public string? Login { get; init; }
 
     /// <summary>服务端 GM 后台地址。</summary>

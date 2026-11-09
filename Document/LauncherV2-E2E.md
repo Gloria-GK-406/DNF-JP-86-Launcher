@@ -339,8 +339,8 @@ RQ-054 各场景与步骤的对应：
     - `workingDirectory` 等于 `$e.dirs.game`；
     - `args` 只有 1 个元素，格式为 `9?127.0.0.1?7001?<mId>?<ticket>?1?0?6?0?2?1???0?0?0?9n2b1c8r3w7y?0?0?0?0?0?2?0?0?0?0?0?0?0?0?0?0?0?4D87`，其中 `<mId>` 为 6 位数字，`<ticket>` 为 32 位大写十六进制。
   - `Get-E2eMockServerRequests` 中依次有：
-    - `/api/launcher/v1/register`：201，`loginId` 为 `e2e01`；
-    - `/api/launcher/v1/login`：200。
+    - `/api/gate/v1/register`：201，`loginId` 为 `e2e01`；
+    - `/api/gate/v1/login`：200。
 
     两条的 `authorizationValid` 都为 true，`forwardedFor` 为 `127.0.0.1`。
   - 第 5 步之后 1 秒内，假 `DNF.exe` 退出，主按钮回到"开始游戏"。
