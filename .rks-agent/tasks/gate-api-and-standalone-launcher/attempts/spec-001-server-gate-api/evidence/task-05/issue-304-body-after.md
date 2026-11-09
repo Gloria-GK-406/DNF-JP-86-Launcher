@@ -21,7 +21,8 @@
 
 ### 认证
 
-- 请求头 `Authorization: Bearer <token>`，scheme 不区分大小写；token 原样比较（先 SHA-256，再固定时间比较）。
+- 请求头 `Authorization: Bearer <token>`，scheme 不区分大小写；token 原样比较（先 SHA-256，再固定时间比较）；HTTP 服务器会去掉头值首尾的空白。
+- 方法不匹配一律 405 并带 `Allow` 头，不认证、不计数，与 token 配置和监听端口无关；GmWeb 端口上用正确方法访问 gate 路径返回 404。
 - 服务端未配置 token：三个端点一律 404 `not_found`，不读请求体、不计数；启用 LauncherAuth 时启动日志有 Warning。
 - token 缺失、错误或用了其他认证方式：401 `unauthorized`，带 `WWW-Authenticate: Bearer`。
 - 两种 401 以 `code` 区分：`unauthorized` 是 token 错误，`invalid_credentials` 是账号或密码错误。
@@ -53,6 +54,23 @@
 不输出 `online`。
 
 **503 `service_unavailable`**：HTTP 未就绪、游戏服务未就绪、PVF 摘要取不到，任一成立。
+
+### 调用方如何解读 status 结果
+
+| 结果 | 含义 | 网关、单机启动器应如何提示 |
+|---|---|---|
+| 200 | 正常 | — |
+| 401 `unauthorized` | token 错误 | token 错误 |
+| 429 `too_many_requests` | token 错误次数过多，正被限流 | 按 token 错误处理 |
+| 404 | 未配置 gate token，或路径、端口不对 | — |
+| 503 `service_unavailable` | 服务端未就绪 | 暂不可用 |
+| 连接失败或超时 | — | — |
+
+401 与 429 都只表示 token 失败：轮换后重新绑定之前，旧 token 的轮询先得到 401，同一来源达到失败上限后得到 429，两者给同一种提示。
+
+### 端口暴露
+
+网关和单机启动器都直连 LauncherAuth 监听端口。只用网关时，可以只对网关开放；有单机启动器直连时，按单机启动器所在的网络开放。
 
 ### 传输与客户端 IP
 
