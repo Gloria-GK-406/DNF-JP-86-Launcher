@@ -1,14 +1,18 @@
 using System.IO;
+using System.Net.Http;
 using System.Windows;
-using Dfo.Launcher.Api;
 using Dfo.Launcher.Configuration;
 using Dfo.Launcher.Content;
+using Dfo.Launcher.Gateway;
+using Dfo.Launcher.Hosting;
 using Dfo.Launcher.Launching;
 using Dfo.Launcher.Preferences;
 using Dfo.Launcher.Preview;
 using Dfo.Launcher.Settings;
 using Dfo.Launcher.Shell;
 using Dfo.Launcher.Updates;
+using Dfo.Launcher.Updates.Gateway;
+using Dfo.Launcher.Updates.SelfUpdate;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
 
@@ -16,7 +20,9 @@ namespace Dfo.Launcher;
 
 public partial class App : Application
 {
+    private readonly List<IDisposable> resources = [];
     private LauncherShell? shell;
+    private SingleInstance? instance;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -32,34 +38,61 @@ public partial class App : Application
             return;
         }
 
-        var directory = AppContext.BaseDirectory;
-        var preview = PreviewOptions.Parse(e.Args);
+        var arguments = LauncherArguments.Parse(e.Args);
+        // 经引导器启动时程序在 launcher/app-<v>/ 下，Launcher.ini、DNF.exe、.dnfupdate/ 与设置文件都在游戏目录。
+        var gameDirectory = arguments.ResolveGameDirectory(AppContext.BaseDirectory);
+        if (arguments.Preview is null)
+        {
+            this.instance = SingleInstance.Acquire(
+                SingleInstance.GetName(gameDirectory),
+                arguments.FromUpdate,
+                SingleInstance.FromUpdateWait);
+            if (this.instance is null)
+            {
+                SingleInstance.ActivateOtherInstance();
+                this.Shutdown(0);
+                return;
+            }
+        }
+
         var services = new ServiceCollection();
         services.AddWpfBlazorWebView();
 #if DEBUG
         services.AddBlazorWebViewDeveloperTools();
 #endif
         var window = new WindowProxy();
-        if (preview is null)
+        ILauncherContentFeed feed;
+        if (arguments.Preview is { } preview)
         {
-            services.AddSingleton<ILauncherContentFeed, EmptyLauncherContentFeed>();
-            this.shell = new LauncherShell(
-                directory,
-                new LauncherConfigurationFileSource(Path.Combine(directory, "Launcher.ini")),
-                new LauncherApiClientFactory(),
-                new JsonLauncherPreferencesStore(JsonLauncherPreferencesStore.DefaultPath),
-                new JsonLauncherSettingsStore(JsonLauncherSettingsStore.DefaultPath),
-                new GameLauncher(directory, TimeProvider.System, new SystemGameProcessStarter(), NullLauncherEventLog.Instance),
-                new NotConfiguredUpdateService(),
-                window,
-                NullLauncherEventLog.Instance);
+            var environment = PreviewServices.Create(preview, gameDirectory, window);
+            this.resources.Add(environment.Resources);
+            this.shell = environment.Shell;
+            feed = environment.Feed;
         }
         else
         {
-            services.AddSingleton<ILauncherContentFeed, PreviewContentFeed>();
-            this.shell = PreviewServices.CreateShell(preview, directory, window);
+            var configuration = new LauncherConfigurationFileSource(Path.Combine(gameDirectory, "Launcher.ini"));
+            var gateway = new GatewayConnection(configuration, baseUrl => GatewayClient.Create(baseUrl));
+            // 对象按原始字节校验与续传：不开启自动解压。
+            var cdn = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.None });
+            this.resources.Add(gateway);
+            this.resources.Add(cdn);
+            var trust = UpdateTrust.FromAssembly(typeof(App).Assembly);
+            feed = new GatewayContentFeed(gateway);
+            this.shell = new LauncherShell(
+                gameDirectory,
+                configuration,
+                gateway,
+                new ContentUpdates(new ContentUpdater(gameDirectory, gateway, trust, cdn)),
+                new SelfUpdates(new LauncherSelfUpdater(gateway, trust, gameDirectory, cdn)),
+                new JsonLauncherPreferencesStore(Path.Combine(gameDirectory, JsonLauncherPreferencesStore.FileName)),
+                new JsonLauncherSettingsStore(Path.Combine(gameDirectory, JsonLauncherSettingsStore.FileName)),
+                new GameLauncher(gameDirectory, TimeProvider.System, new SystemGameProcessStarter(), NullLauncherEventLog.Instance),
+                window,
+                NullLauncherEventLog.Instance);
         }
 
+        services.AddSingleton(feed);
         services.AddSingleton(this.shell);
         var dataFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -74,6 +107,12 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         this.shell?.Dispose();
+        foreach (var resource in this.resources)
+        {
+            resource.Dispose();
+        }
+
+        this.instance?.Dispose();
         base.OnExit(e);
     }
 

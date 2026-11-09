@@ -1,0 +1,19 @@
+﻿{
+    "InstalledVersion":  "1.0.0",
+    "PendingRecords":  [
+
+                       ],
+    "Current":  {
+                    "current":  "1.0.0",
+                    "previous":  null,
+                    "confirmed":  true,
+                    "attempts":  0
+                },
+    "BootstrapperSha256":  "630d93f8bd2d2405fec1b6a77e330119c5795b3bed7e925776406c0be03e8fe5",
+    "AppDirectories":  [
+                           "app-1.0.0"
+                       ],
+    "StagingFiles":  [
+
+                     ]
+}

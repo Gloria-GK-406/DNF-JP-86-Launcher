@@ -1,0 +1,5 @@
+{"t": 0.01, "title": "游戏已是最新", "meta": ["1.0.2"], "sub": [{"text": "启动器 1.0.0", "cls": null}], "primary": {"text": "开始游戏", "disabled": false}, "banner": null, "server": {"label": "服务器正常", "s": "ok", "title": null}, "error": null}
+{"t": 59.63, "title": "游戏已是最新", "meta": ["1.0.2"], "sub": [{"text": "启动器 1.0.0", "cls": null}], "primary": {"text": "开始游戏", "disabled": true}, "banner": {"text": "正在下载启动器 1.0.114.8 MB / 14.8 MB", "actions": [], "close": false}, "server": {"label": "服务器正常", "s": "ok", "title": null}, "error": null}
+{"t": 59.95, "title": "游戏已是最新", "meta": ["1.0.2"], "sub": [{"text": "启动器 1.0.0", "cls": null}], "primary": {"text": "开始游戏", "disabled": true}, "banner": {"text": "启动器 1.0.1 已就绪 立即重启", "actions": [{"text": "立即重启", "disabled": false}], "close": false}, "server": {"label": "服务器正常", "s": "ok", "title": null}, "error": null}
+{"t": 88.46, "title": null, "meta": null, "sub": null, "primary": null, "banner": null, "server": null, "error": "连接 CDP 失败：没有找到启动器页面：[]"}
+{"t": 90.09, "title": null, "meta": [], "sub": [], "primary": null, "banner": null, "server": null, "error": null}

@@ -13,10 +13,16 @@ public enum AfterLaunchBehavior
 }
 
 /// <summary>Launcher settings that are not tied to an account.</summary>
-public sealed record LauncherSettings(AfterLaunchBehavior AfterLaunch)
+/// <param name="DownloadRateLimit">Content download limit in bytes per second; 0 means unlimited. Only <see cref="DownloadRateLimits"/> are kept.</param>
+public sealed record LauncherSettings(AfterLaunchBehavior AfterLaunch, long DownloadRateLimit = 0)
 {
     /// <summary>Closing after launch is what the launcher did before settings existed.</summary>
     public static LauncherSettings Default { get; } = new(AfterLaunchBehavior.Close);
+
+    /// <summary>The settings page choices "不限 / 10 MB/s / 5 MB/s / 2 MB/s" (1 MB = 1,000,000 bytes, as shown everywhere else).</summary>
+    public static IReadOnlyList<long> DownloadRateLimits { get; } = [0, 10_000_000, 5_000_000, 2_000_000];
+
+    public static bool IsValidDownloadRateLimit(long value) => DownloadRateLimits.Contains(value);
 }
 
 public interface ILauncherSettingsStore
@@ -33,7 +39,8 @@ public sealed class JsonLauncherSettingsStore(string path) : ILauncherSettingsSt
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "Launcher.settings.json");
+    /// <summary>The real launcher keeps this file in the game directory, not in a versioned <c>launcher/app-&lt;v&gt;/</c> directory.</summary>
+    public const string FileName = "Launcher.settings.json";
 
     public async ValueTask<LauncherSettings> LoadAsync(CancellationToken cancellationToken)
     {
@@ -44,7 +51,12 @@ public sealed class JsonLauncherSettingsStore(string path) : ILauncherSettingsSt
                 stream,
                 JsonOptions,
                 cancellationToken).ConfigureAwait(false);
-            return value is not null && Enum.IsDefined(value.AfterLaunch) ? value : LauncherSettings.Default;
+            if (value is null || !Enum.IsDefined(value.AfterLaunch))
+            {
+                return LauncherSettings.Default;
+            }
+
+            return LauncherSettings.IsValidDownloadRateLimit(value.DownloadRateLimit) ? value : value with { DownloadRateLimit = 0 };
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException)

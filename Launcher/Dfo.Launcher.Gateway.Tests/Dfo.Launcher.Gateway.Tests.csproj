@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Dfo.Launcher.Contracts\Dfo.Launcher.Contracts.csproj" />
+    <ProjectReference Include="..\Dfo.Launcher.Gateway\Dfo.Launcher.Gateway.csproj" />
+    <ProjectReference Include="..\Dfo.Launcher.Mocks\Dfo.Launcher.Mocks.csproj" />
+    <!-- 版本测试用发布工具的核心类生成真实的对象、版本文件与安装包。 -->
+    <ProjectReference Include="..\Dfo.ReleaseTool\Dfo.ReleaseTool.csproj" />
+  </ItemGroup>
+</Project>

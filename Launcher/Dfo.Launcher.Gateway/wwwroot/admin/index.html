@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>启动器网关运营后台</title>
+<link rel="stylesheet" href="/admin/admin.css">
+<script src="/admin/admin.js" defer></script>
+</head>
+<body>
+
+<div class="login" id="login" hidden>
+  <form class="panel" id="loginForm" autocomplete="off" novalidate>
+    <div class="brand"><div class="mark">DNF</div><div><b>启动器网关</b><small>运营后台</small></div></div>
+    <div class="panel-body form">
+      <div class="field"><label for="lPw">密码</label><input class="input" id="lPw" type="password" autocomplete="current-password"><span class="err" id="lErr"></span></div>
+      <button class="btn primary" id="lOk" type="submit">登录</button>
+    </div>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+  <aside class="rail">
+    <div class="rail-brand"><div class="mark">DNF</div><div><b>启动器网关</b><small>运营后台</small></div></div>
+    <nav class="rail-nav" id="nav"></nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="top-right">
+        <button class="iconbtn" id="theme" type="button" title="切换外观">◐ 外观</button>
+        <button class="iconbtn" id="logout" type="button">退出登录</button>
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+
+<div id="modal"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+冒牌网关 http://127.0.0.1:18183/
+CDN 新增请求 0
+Test-Path <Root>\evil.txt：False
+Test-Path <game>\..\evil.txt：False
+Compare-E2eGameFiles -Version 1.0.2：0 处不一致

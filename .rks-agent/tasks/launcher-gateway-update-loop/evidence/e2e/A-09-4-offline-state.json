@@ -1,0 +1,65 @@
+﻿{
+    "view":  "首页",
+    "server":  {
+                   "label":  "无法连接",
+                   "s":  "warn",
+                   "title":  "无法连接服务器，请检查网络后重试。"
+               },
+    "title":  "无法连接服务器",
+    "meta":  [
+
+             ],
+    "sub":  [
+                {
+                    "text":  "无法连接服务器，请检查网络后重试。",
+                    "cls":  "bad"
+                }
+            ],
+    "retry":  true,
+    "primary":  {
+                    "text":  "开始游戏",
+                    "disabled":  true
+                },
+    "hint":  "",
+    "banner":  null,
+    "menu":  [
+
+             ],
+    "account":  {
+                    "signedIn":  true,
+                    "who":  "e2e01",
+                    "whoNote":  "已记住账号和密码",
+                    "form":  null,
+                    "loginButton":  null,
+                    "links":  [
+                                  {
+                                      "text":  "切换账号",
+                                      "disabled":  false
+                                  }
+                              ],
+                    "notice":  null,
+                    "error":  [
+
+                              ]
+                },
+    "news":  {
+                 "slides":  [
+
+                            ],
+                 "tabs":  [
+                              {
+                                  "text":  "公告",
+                                  "selected":  true
+                              },
+                              {
+                                  "text":  "活动",
+                                  "selected":  false
+                              }
+                          ],
+                 "items":  [
+                               "加载失败 重试"
+                           ]
+             },
+    "changelog":  null,
+    "settings":  null
+}

@@ -45,7 +45,7 @@
                 }
             </div>
             <Messages />
-            <button class="login" type="submit" disabled="@Shell.IsAccountBusy">登录</button>
+            <button class="login" type="submit" disabled="@(!Shell.CanSignIn)">登录</button>
         </form>
     }
 </aside>

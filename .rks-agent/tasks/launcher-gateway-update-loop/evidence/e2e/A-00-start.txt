@@ -1,0 +1,44 @@
+[   0.0s] 停止已有环境
+没有正在运行的环境进程。
+环境已停止：E:\Project\DNF\DNF-JP-86-Launcher\artifacts\e2e
+[   0.4s] 清空 E:\Project\DNF\DNF-JP-86-Launcher\artifacts\e2e
+[   2.6s] PATH 已包含 C:\Program Files (x86)\Microsoft Visual Studio\Installer
+[   2.6s] 发布 releasetool
+[   5.9s] 发布 mocks
+[   7.4s] 发布 fakegame
+[   8.4s] 发布 gateway
+[  10.2s] 发布 e2esigner
+[  11.4s] 发布 bootstrapper-1.0.0
+[  15.9s] 发布 bootstrapper-1.0.1
+[  20.4s] 生成测试签名密钥
+[  20.8s] 发布 launcher-1.0.0
+[  23.1s] 发布 launcher-1.0.1
+[  25.5s] 组装损坏的启动器 1.0.2
+[  25.6s] 生成后台密码与服务端 token
+[  25.6s] 生成假客户端 v1、v2、v3
+[  25.8s] 发布游戏内容 1.0.0
+[  26.2s] 发布游戏内容 1.0.1
+[  26.5s] 发布游戏内容 1.0.2
+[  26.7s] 发布启动器 1.0.0
+[  29.2s] 发布启动器 1.0.1
+[  31.7s] 发布启动器 1.0.2
+[  34.1s] 启动 mock CDN（http://127.0.0.1:18181/）
+[  35.0s] 启动 mock 游戏服务端（http://127.0.0.1:18182/，PVF=9b2abd5d5d4eff18693a59866e05f634f0aaf193dbe7b921dc0ab1fc7c905c4c）
+[  35.8s] 启动网关（http://127.0.0.1:18180/）
+[  36.6s] 初始化网关：登录后台
+[  36.7s] 初始化网关：绑定服务端"本地测试"
+[  36.9s] 初始化网关：添加游戏版本 1.0.0
+[  36.9s] 初始化网关：添加启动器版本 1.0.0
+[  37.0s] 初始化网关：公告与活动
+[  37.0s] 准备游戏目录
+[  37.1s] 自检：网关 status 为 ready，content 与 launcher 为 1.0.0
+
+本地环境已就绪：
+  网关        http://127.0.0.1:18180/（status=ready，server.launch=a21）
+  运营后台    http://127.0.0.1:18180/admin/（密码见 E:\Project\DNF\DNF-JP-86-Launcher\artifacts\e2e\secrets.json）
+  mock CDN    http://127.0.0.1:18181/
+  mock 服务端 http://127.0.0.1:18182/
+  游戏目录    E:\Project\DNF\DNF-JP-86-Launcher\artifacts\e2e\game（入口 DfoLauncher.exe）
+  env.json    E:\Project\DNF\DNF-JP-86-Launcher\artifacts\e2e\env.json
+  用时 37.2 秒
+exit=0 elapsed=37.6732466

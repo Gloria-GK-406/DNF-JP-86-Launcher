@@ -1,4 +1,13 @@
 <Solution>
   <Project Path="Launcher/Dfo.Launcher/Dfo.Launcher.csproj" />
   <Project Path="Launcher/Dfo.Launcher.Tests/Dfo.Launcher.Tests.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Contracts/Dfo.Launcher.Contracts.csproj" />
+  <Project Path="Launcher/Dfo.ReleaseTool/Dfo.ReleaseTool.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Mocks/Dfo.Launcher.Mocks.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.FakeGame/Dfo.Launcher.FakeGame.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Updates/Dfo.Launcher.Updates.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Updates.Tests/Dfo.Launcher.Updates.Tests.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Bootstrapper/Dfo.Launcher.Bootstrapper.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Gateway/Dfo.Launcher.Gateway.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Gateway.Tests/Dfo.Launcher.Gateway.Tests.csproj" />
 </Solution>

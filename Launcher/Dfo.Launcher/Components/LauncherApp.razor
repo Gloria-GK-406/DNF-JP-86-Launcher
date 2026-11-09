@@ -3,12 +3,31 @@
 <div class="win">
     <TopBar View="view" ViewChanged="v => view = v" />
 
-    @if (Shell.Updates.ReadyLauncherVersion is { } version && !Shell.LauncherBannerDismissed)
+    @if (Shell.SelfUpdateBlocks)
     {
+        var update = Shell.SelfUpdate;
         <div class="banner" role="status">
-            <span>启动器 <span class="ver">@version</span> 已下载完成，重启后生效</span>
-            <button class="act" disabled title="启动器自更新尚未接入">立即重启</button>
-            <button class="later" @onclick="Shell.DismissLauncherBanner">下次启动时</button>
+            @switch (update.State)
+            {
+                case LauncherSelfUpdateState.ReadyToRestart when Shell.SelfUpdateRestartFailed:
+                    <span>启动器 <span class="ver">@update.TargetVersion</span> 已就绪，请手动重新打开启动器</span>
+                    break;
+                case LauncherSelfUpdateState.ReadyToRestart:
+                    <span>启动器 <span class="ver">@update.TargetVersion</span> 已就绪</span>
+                    <button class="act" @onclick="Shell.RestartLauncher">立即重启</button>
+                    break;
+                case LauncherSelfUpdateState.Failed:
+                    <span>@update.Message</span>
+                    <button class="act" @onclick="() => Shell.RetrySelfUpdateAsync()">重试</button>
+                    break;
+                default:
+                    <span>正在下载启动器 <span class="ver">@update.TargetVersion</span></span>
+                    @if (update.Download is { TotalBytes: > 0 } download)
+                    {
+                        <span class="ver">@Format.Megabytes(download.DownloadedBytes) / @Format.Megabytes(download.TotalBytes)</span>
+                    }
+                    break;
+            }
         </div>
     }
 

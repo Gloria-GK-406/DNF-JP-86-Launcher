@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 假游戏程序：输出 DNF.exe，记录启动参数后等待 fake-dnf.stop 退出。不依赖任何项目。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>DNF</AssemblyName>
+    <RootNamespace>Dfo.Launcher.FakeGame</RootNamespace>
+  </PropertyGroup>
+</Project>

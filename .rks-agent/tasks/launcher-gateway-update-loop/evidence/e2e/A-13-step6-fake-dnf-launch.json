@@ -1,0 +1,10 @@
+{
+  "args": [
+    "--game-dir",
+    "E:\\Project\\DNF\\DNF-JP-86-Launcher\\artifacts\\e2e\\game"
+  ],
+  "commandLine": "E:\\Project\\DNF\\DNF-JP-86-Launcher\\artifacts\\e2e\\game\\launcher\\app-1.0.2\\DNF.dll --game-dir E:\\Project\\DNF\\DNF-JP-86-Launcher\\artifacts\\e2e\\game",
+  "workingDirectory": "E:\\Project\\DNF\\DNF-JP-86-Launcher\\artifacts\\e2e\\game",
+  "startedAt": "2026-11-08T21:55:12.65573+00:00",
+  "pid": 43436
+}

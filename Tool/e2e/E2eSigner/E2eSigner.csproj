@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    e2e 专用：用测试私钥给任意 JSON 签名，供验收流程构造"签名有效、内容违规"的版本文件（路径越界等）。
+    发布工具只产出合规的版本文件，所以另做这个小工具；它不在解决方案里，由 Start-LocalEnvironment.ps1 构建到 artifacts/e2e/bin。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>Dfo.E2eSigner</AssemblyName>
+    <RootNamespace>Dfo.E2eSigner</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Launcher\Dfo.Launcher.Contracts\Dfo.Launcher.Contracts.csproj" />
+  </ItemGroup>
+</Project>
