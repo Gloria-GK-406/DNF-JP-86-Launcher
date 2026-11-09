@@ -12,4 +12,6 @@
   <Project Path="Launcher/Dfo.Launcher.Gateway.Tests/Dfo.Launcher.Gateway.Tests.csproj" />
   <Project Path="Launcher/Dfo.Launcher.Launching/Dfo.Launcher.Launching.csproj" />
   <Project Path="Launcher/Dfo.Launcher.Launching.Tests/Dfo.Launcher.Launching.Tests.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Standalone/Dfo.Launcher.Standalone.csproj" />
+  <Project Path="Launcher/Dfo.Launcher.Standalone.Tests/Dfo.Launcher.Standalone.Tests.csproj" />
 </Solution>
