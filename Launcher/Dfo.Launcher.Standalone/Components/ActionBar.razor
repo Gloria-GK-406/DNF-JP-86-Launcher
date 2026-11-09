@@ -1,0 +1,76 @@
+@inherits ShellComponent
+
+<footer class="bar">
+    <div class="prog">
+        <div class="pl">
+            <b>@progress.Title</b>
+        </div>
+        <div class="sub">
+            @if (progress.Detail is { } detail)
+            {
+                <span class="@(progress.IsError ? "bad" : null)" title="@detail">@detail</span>
+            }
+            @if (progress.Retry is { } retry)
+            {
+                <button @onclick="retry">重试</button>
+            }
+        </div>
+    </div>
+    <div>
+        <div class="go">
+            <button class="primary" disabled="@(!Shell.CanStart)" @onclick="() => Shell.StartGameAsync()">@PrimaryText</button>
+        </div>
+        <div class="hint">@Hint</div>
+    </div>
+</footer>
+
+@code {
+    private Progress progress = default!;
+
+    private string PrimaryText => Shell.Run switch
+    {
+        GameRunState.Starting => "启动中…",
+        GameRunState.Running => "游戏运行中",
+        _ => "开始游戏",
+    };
+
+    private string? Hint => Shell.Server == ServerState.Ready && !Shell.IsSignedIn ? "请先在右侧登录" : null;
+
+    protected override void OnParametersSet() => Refresh();
+
+    protected override void OnShellChanged() => Refresh();
+
+    private void Refresh() => progress = Describe();
+
+    private sealed record Progress(
+        string Title,
+        string? Detail = null,
+        bool IsError = false,
+        Func<Task>? Retry = null);
+
+    /// <summary>启动错误优先，其次启动中与运行中，最后是服务器状态：标题为胶囊文字，详情为提示，非就绪时带"重试"。</summary>
+    private Progress Describe()
+    {
+        if (Shell.LaunchError is { } launchError)
+        {
+            return new("启动失败", launchError, IsError: true);
+        }
+
+        if (Shell.Run == GameRunState.Starting)
+        {
+            return new("正在登录并启动游戏");
+        }
+
+        if (Shell.Run == GameRunState.Running)
+        {
+            return new("游戏运行中");
+        }
+
+        return Shell.Server switch
+        {
+            ServerState.Ready or ServerState.Checking => new(Shell.ServerLabel),
+            ServerState.NotReady => new(Shell.ServerLabel, Shell.ServerMessage, Retry: () => Shell.RetryAsync()),
+            _ => new(Shell.ServerLabel, Shell.ServerMessage, IsError: true, Retry: () => Shell.RetryAsync()),
+        };
+    }
+}
