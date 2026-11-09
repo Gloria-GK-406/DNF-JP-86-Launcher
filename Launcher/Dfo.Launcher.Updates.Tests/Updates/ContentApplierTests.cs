@@ -8,6 +8,7 @@ using Dfo.Launcher.Updates.Tests.ReleaseTool;
 namespace Dfo.Launcher.Updates.Tests.Updates;
 
 /// <summary>AC-035 的应用部分：游戏运行检查、移动与删除、protect、installed.json 最后提交、中断后补完。</summary>
+[Collection(GameProcessCollection.Name)]
 public sealed class ContentApplierTests : IDisposable
 {
     private static readonly byte[] Pvf1 = GameFixture.Bytes("pvf v1");
@@ -297,7 +298,6 @@ public sealed class ContentApplierTests : IDisposable
         var gameDirectory = Path.GetDirectoryName(executable)!;
         var otherDirectory = Directory.CreateDirectory(workspace.PathOf("other")).FullName;
         var probe = new GameProcessProbe();
-        var othersRunning = Process.GetProcessesByName(GameProcessProbe.ProcessName).Length > 0;
 
         using var process = Process.Start(new ProcessStartInfo(executable)
         {
@@ -318,11 +318,7 @@ public sealed class ContentApplierTests : IDisposable
             }
 
             Assert.True(probe.IsRunning(gameDirectory));
-            if (!othersRunning)
-            {
-                // 本机还有别的 DNF 进程（例如真实客户端）且读不到路径时会保守地判为运行，此时跳过反例。
-                Assert.False(probe.IsRunning(otherDirectory));
-            }
+            AssertNotRunningUnlessOthersPresent(probe, otherDirectory, process.Id);
         }
         finally
         {
@@ -330,9 +326,37 @@ public sealed class ContentApplierTests : IDisposable
             await process.WaitForExitAsync();
         }
 
-        if (!othersRunning)
+        AssertNotRunningUnlessOthersPresent(probe, gameDirectory, process.Id);
+    }
+
+    /// <summary>
+    /// 反例只在探测前后本机都没有别的 <c>DNF</c> 进程时断言。别的 DNF 进程（真实客户端、其他测试进程的假游戏）
+    /// 读不到路径时会被保守地判为运行，正在退出的进程也会短暂读不到主模块；只在用例开头查一次不够，
+    /// 别的进程可能在用例中途启动或退出。探测前后都没有，就可以认为探测时也没有：假游戏和真实客户端从启动到退出都远长于一次探测。
+    /// </summary>
+    private static void AssertNotRunningUnlessOthersPresent(GameProcessProbe probe, string gameDirectory, int ownProcessId)
+    {
+        var before = OtherGameProcessesExist(ownProcessId);
+        var running = probe.IsRunning(gameDirectory);
+        if (!before && !OtherGameProcessesExist(ownProcessId))
         {
-            Assert.False(probe.IsRunning(gameDirectory));
+            Assert.False(running);
+        }
+    }
+
+    private static bool OtherGameProcessesExist(int ownProcessId)
+    {
+        var processes = Process.GetProcessesByName(GameProcessProbe.ProcessName);
+        try
+        {
+            return processes.Any(process => process.Id != ownProcessId);
+        }
+        finally
+        {
+            foreach (var process in processes)
+            {
+                process.Dispose();
+            }
         }
     }
 }
