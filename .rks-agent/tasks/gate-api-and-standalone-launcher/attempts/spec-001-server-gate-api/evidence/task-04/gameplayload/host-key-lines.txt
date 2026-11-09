@@ -1,0 +1,19 @@
+19:2026-11-09 12:08:22.635 +08:00 info: Dfo.Server.GameServer[0] Effective startup configuration: … ChannelPort=5799; GamePorts=5800,5801,5802
+114:2026-11-09 12:08:28.498 +08:00 info: Microsoft.Hosting.Lifetime[14] Now listening on: http://127.0.0.1:5803
+122:2026-11-09 12:08:29.087 +08:00 info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 GET http://127.0.0.1:5803/api/gate/v1/status - 200 - application/json;+charset=utf-8 122.1323ms
+127:2026-11-09 12:08:29.207 +08:00 info: Dfo.Server.HttpApi.GateEndpoints[0] Gate register from 127.0.0.1.
+131:2026-11-09 12:08:29.301 +08:00 info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 POST http://127.0.0.1:5803/api/gate/v1/register - 201 - application/json;+charset=utf-8 180.2237ms
+134:2026-11-09 12:08:29.302 +08:00 info: Dfo.Server.HttpApi.GateEndpoints[0] Gate login from 127.0.0.1.
+137:2026-11-09 12:08:29.389 +08:00 info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 POST http://127.0.0.1:5803/api/gate/v1/login - 200 - application/json;+charset=utf-8 87.4639ms
+138:2026-11-09 12:08:29.505 +08:00 info: Dfo.Server.Protocol.Game.CreateCharacter.GameCreateCharacterCommandHandler[0] Create character Game:02-00-00-00 account=1 job=0: Created character=1
+139:2026-11-09 12:08:30.044 +08:00 info: Dfo.Server.Protocol.Game.CreateCharacter.GameCreateCharacterCommandHandler[0] Create character Game:02-00-00-00 account=1 job=0: Created character=2
+142:2026-11-09 12:08:30.068 +08:00 info: Dfo.Server.HttpApi.GateEndpoints[0] Gate register from 127.0.0.1.
+146:2026-11-09 12:08:30.138 +08:00 info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 POST http://127.0.0.1:5803/api/gate/v1/register - 201 - application/json;+charset=utf-8 70.2395ms
+149:2026-11-09 12:08:30.139 +08:00 info: Dfo.Server.HttpApi.GateEndpoints[0] Gate login from 127.0.0.1.
+152:2026-11-09 12:08:30.206 +08:00 info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 POST http://127.0.0.1:5803/api/gate/v1/login - 200 - application/json;+charset=utf-8 67.9062ms
+153:2026-11-09 12:08:30.215 +08:00 info: Dfo.Server.Protocol.Game.CreateCharacter.GameCreateCharacterCommandHandler[0] Create character Game:03-00-00-00 account=2 job=0: Created character=3
+156:2026-11-09 12:08:30.239 +08:00 info: Dfo.Server.HttpApi.GateEndpoints[0] Gate register from 127.0.0.1.
+160:2026-11-09 12:08:30.315 +08:00 info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 POST http://127.0.0.1:5803/api/gate/v1/register - 201 - application/json;+charset=utf-8 76.1686ms
+163:2026-11-09 12:08:30.316 +08:00 info: Dfo.Server.HttpApi.GateEndpoints[0] Gate login from 127.0.0.1.
+166:2026-11-09 12:08:30.388 +08:00 info: Microsoft.AspNetCore.Hosting.Diagnostics[2] Request finished HTTP/1.1 POST http://127.0.0.1:5803/api/gate/v1/login - 200 - application/json;+charset=utf-8 72.5536ms
+167:2026-11-09 12:08:30.395 +08:00 info: Dfo.Server.Protocol.Game.CreateCharacter.GameCreateCharacterCommandHandler[0] Create character Game:04-00-00-00 account=3 job=0: Created character=4
