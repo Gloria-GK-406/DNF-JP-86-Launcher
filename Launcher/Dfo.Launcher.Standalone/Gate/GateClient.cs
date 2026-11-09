@@ -47,6 +47,9 @@ public sealed class GateClient : IGateClient
         this.timeout = timeout;
     }
 
+    /// <summary>整个操作的超时，只供测试核对。</summary>
+    internal TimeSpan Timeout => this.timeout;
+
     public Task<GateResult<GameServerStatus>> GetStatusAsync(CancellationToken cancellationToken) =>
         this.SendAsync(
             HttpMethod.Get,
