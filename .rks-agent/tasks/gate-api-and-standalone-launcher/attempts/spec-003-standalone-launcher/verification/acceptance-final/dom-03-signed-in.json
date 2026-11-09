@@ -1,0 +1,37 @@
+{
+ "view": null,
+ "server": {
+  "label": "服务器正常",
+  "s": "ok",
+  "title": null
+ },
+ "title": "服务器正常",
+ "meta": [],
+ "sub": [],
+ "retry": false,
+ "primary": {
+  "text": "开始游戏",
+  "disabled": false
+ },
+ "hint": "",
+ "banner": null,
+ "menu": [],
+ "account": {
+  "signedIn": true,
+  "who": "e2e6fea32",
+  "whoNote": "已记住账号和密码",
+  "form": null,
+  "loginButton": null,
+  "links": [
+   {
+    "text": "切换账号",
+    "disabled": false
+   }
+  ],
+  "notice": null,
+  "error": []
+ },
+ "news": null,
+ "changelog": null,
+ "settings": null
+}

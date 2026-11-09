@@ -1,0 +1,38 @@
+[
+    {
+        "name":  "mock 服务端",
+        "pid":  26152,
+        "startTime":  "2026-11-09T08:01:13.3440127Z",
+        "path":  "E:\\Project\\DNF\\DNF-JP-86-Launcher\\artifacts\\standalone-e2e\\run\\mocks\\Dfo.Launcher.Mocks.exe",
+        "outcome":  "killed-after-verify",
+        "exitCode":  null,
+        "gone":  true
+    },
+    {
+        "name":  "单机版（第 1 次）",
+        "pid":  50680,
+        "startTime":  "2026-11-09T08:01:15.1183990Z",
+        "path":  "E:\\Project\\DNF\\DNF-JP-86-Launcher\\artifacts\\standalone-e2e\\run\\game\\DfoLauncherLocal.exe",
+        "outcome":  "exited-after-game-start",
+        "exitCode":  0,
+        "gone":  true
+    },
+    {
+        "name":  "假游戏 DNF.exe",
+        "pid":  50972,
+        "startTime":  "2026-11-09T08:01:23.4221934Z",
+        "path":  "E:\\Project\\DNF\\DNF-JP-86-Launcher\\artifacts\\standalone-e2e\\run\\game\\DNF.exe",
+        "outcome":  "exited-via-stop-file",
+        "exitCode":  0,
+        "gone":  true
+    },
+    {
+        "name":  "单机版（第 2 次，token 错误）",
+        "pid":  24024,
+        "startTime":  "2026-11-09T08:01:24.3041599Z",
+        "path":  "E:\\Project\\DNF\\DNF-JP-86-Launcher\\artifacts\\standalone-e2e\\run\\game\\DfoLauncherLocal.exe",
+        "outcome":  "exited-via-close-button",
+        "exitCode":  0,
+        "gone":  true
+    }
+]
