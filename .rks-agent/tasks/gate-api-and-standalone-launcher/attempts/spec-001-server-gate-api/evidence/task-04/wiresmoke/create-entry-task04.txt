@@ -1,0 +1,11 @@
+notice: cls=0x00 type=0x0001 body=68
+login answer: cls=0x01 type=0x0001 body=54
+create sent: job=0 name=Probe body=14B
+  <- cls=0x00 type=0x00AD body=162  96 00 00 00 01 00 01 00 01 00 03 00 64 00 64 00 00 00 00 00 00 00 00 00
+  <- cls=0x00 type=0x01C7 body=5  00 00 00 00 00
+  <- cls=0x00 type=0x00B7 body=2  00 01
+  <- cls=0x00 type=0x00B7 body=2  01 01
+  <- cls=0x00 type=0x0289 body=8  01 00 00 00 00 00 00 00
+  <- cls=0x00 type=0x01A1 body=1  00
+  <- cls=0x01 type=0x0005 body=1  01
+  CREATE_CHARACTER answered

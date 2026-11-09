@@ -60,6 +60,24 @@ public sealed class AdminServerApiTests : IAsyncLifetime
         this.AssertNothingBound();
     }
 
+    [Theory]
+    [InlineData(MockGameServerMode.Unauthorized, AdminErrorCodes.TokenRejected, "401")]
+    [InlineData(MockGameServerMode.RateLimited, AdminErrorCodes.TokenRejected, "429")]
+    [InlineData(MockGameServerMode.NotReady, AdminErrorCodes.ServerNotReady, "503")]
+    [InlineData(MockGameServerMode.GateDisabled, AdminErrorCodes.NotAServer, "404")]
+    public async Task GateRefusalsReportTheirStatus(MockGameServerMode mode, string code, string status)
+    {
+        this.host.Server.SetMode(mode);
+
+        using var response = await this.BindAsync("测试服", this.host.Server.BaseUri.ToString(), GatewayTestHost.Token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await TestData.ReadErrorAsync(response);
+        Assert.Equal(code, error.Code);
+        Assert.Contains(status, error.Message, StringComparison.Ordinal);
+        this.AssertNothingBound();
+    }
+
     [Fact]
     public async Task ClosedPortIsUnreachable()
     {

@@ -176,7 +176,7 @@
 | | `Test-E2eContentVersion -Version 1.0.1` 或 `-ManifestPath`、`Add-E2eContentVersion -Version [-Notes]` | 预检与添加；更新内容默认取 `env.json` |
 | | `Test-E2eLauncherVersion`、`Add-E2eLauncherVersion` | 同上 |
 | | `Add-E2eNotice`、`Add-E2eEvent` | |
-| mock 服务端 | `Set-E2eMockServer -Mode healthy/unauthorized/invalid/down [-Pvf] [-Registration]` | |
+| mock 服务端 | `Set-E2eMockServer -Mode healthy/unauthorized/invalid/down/ratelimited/notready/gatedisabled [-Pvf] [-Registration]` | |
 | | `Set-E2eMockPvf -ContentVersion 1.0.1` | 报告该游戏版本的 `Script.pvf` 哈希 |
 | | `Get-E2eMockServerRequests` | 注册、登录请求：路径、loginId、`forwardedFor`、`authorizationValid`、状态码 |
 | mock CDN | `Get-E2eCdnRequests` | 按到达顺序：method、path、range、statusCode、receivedAt |
@@ -339,8 +339,8 @@ RQ-054 各场景与步骤的对应：
     - `workingDirectory` 等于 `$e.dirs.game`；
     - `args` 只有 1 个元素，格式为 `9?127.0.0.1?7001?<mId>?<ticket>?1?0?6?0?2?1???0?0?0?9n2b1c8r3w7y?0?0?0?0?0?2?0?0?0?0?0?0?0?0?0?0?0?4D87`，其中 `<mId>` 为 6 位数字，`<ticket>` 为 32 位大写十六进制。
   - `Get-E2eMockServerRequests` 中依次有：
-    - `/api/launcher/v1/register`：201，`loginId` 为 `e2e01`；
-    - `/api/launcher/v1/login`：200。
+    - `/api/gate/v1/register`：201，`loginId` 为 `e2e01`；
+    - `/api/gate/v1/login`：200。
 
     两条的 `authorizationValid` 都为 true，`forwardedFor` 为 `127.0.0.1`。
   - 第 5 步之后 1 秒内，假 `DNF.exe` 退出，主按钮回到"开始游戏"。

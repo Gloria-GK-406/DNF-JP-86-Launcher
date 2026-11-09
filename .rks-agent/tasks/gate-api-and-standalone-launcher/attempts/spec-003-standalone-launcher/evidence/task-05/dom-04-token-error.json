@@ -1,0 +1,42 @@
+{
+ "view": null,
+ "server": {
+  "label": "token 错误",
+  "s": "bad",
+  "title": "Launcher.ini 中的 Token 与服务端不一致"
+ },
+ "title": "token 错误",
+ "meta": [],
+ "sub": [
+  {
+   "text": "Launcher.ini 中的 Token 与服务端不一致",
+   "cls": "bad"
+  }
+ ],
+ "retry": true,
+ "primary": {
+  "text": "开始游戏",
+  "disabled": true
+ },
+ "hint": "",
+ "banner": null,
+ "menu": [],
+ "account": {
+  "signedIn": true,
+  "who": "e2ec8ef58",
+  "whoNote": "已记住账号和密码",
+  "form": null,
+  "loginButton": null,
+  "links": [
+   {
+    "text": "切换账号",
+    "disabled": false
+   }
+  ],
+  "notice": null,
+  "error": []
+ },
+ "news": null,
+ "changelog": null,
+ "settings": null
+}

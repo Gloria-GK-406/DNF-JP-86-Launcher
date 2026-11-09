@@ -136,7 +136,7 @@ function Invoke-E2eServerRefresh {
     return $response.Json
 }
 
-# 绑定服务端；返回 { Status, Text, Json }（失败时 400 + code：token_rejected / not_a_server / unreachable）。
+# 绑定服务端；返回 { Status, Text, Json }（失败时 400 + code：token_rejected / not_a_server / server_not_ready / unreachable）。
 function Set-E2eServerBinding {
     param([string]$Name, [string]$Address, [string]$Token)
     return Invoke-E2eAdmin -Method POST -Path 'server/bind' -Body @{ name = $Name; address = $Address; token = $Token }
@@ -222,10 +222,10 @@ function Get-E2eAudit {
 
 # ---- mock 游戏服务端 ----
 
-# 切换模式（healthy / unauthorized / invalid / down）、报告的 PVF、注册开关；只给出的项会改。返回当前状态。
+# 切换模式（healthy / unauthorized / invalid / down / ratelimited / notready / gatedisabled）、报告的 PVF、注册开关；只给出的项会改。返回当前状态。
 function Set-E2eMockServer {
     param(
-        [ValidateSet('healthy', 'unauthorized', 'invalid', 'down')][string]$Mode,
+        [ValidateSet('healthy', 'unauthorized', 'invalid', 'down', 'ratelimited', 'notready', 'gatedisabled')][string]$Mode,
         [string]$Pvf,
         $Registration = $null
     )

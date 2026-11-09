@@ -1,0 +1,15 @@
+@inherits ShellComponent
+
+<div class="win">
+    <TopBar />
+
+    <section class="home">
+        <AccountCard />
+    </section>
+
+    <ActionBar />
+</div>
+
+@code {
+    protected override Task OnInitializedAsync() => Shell.InitializeAsync();
+}

@@ -1,0 +1,36 @@
+# TASK-02 测试摘要（服务端 worktree E:\Project\DNF\DNF-JP-86-Server-gate，分支 feature/304-gate-api，基线 8ccb5019b，未提交改动）
+# 2026-11-09
+
+## dotnet build Server/86JP.Server.slnx
+0 个警告 / 0 个错误
+
+## RED：dotnet test Server/tests/Dfo.Server.HttpApi.Tests --no-build --filter "FullyQualifiedName~GateEndpointTests|FullyQualifiedName~FullLimiter"（端点未映射时）
+失败!  - 失败:    27，通过:     3，已跳过:     0，总计:    30，持续时间: 225 ms - Dfo.Server.HttpApi.Tests.dll (net10.0)
+失败原因：26 个为 Expected <200/201/400/401/405/409/503> Actual 404（路由不存在）；1 个为路由 404 无响应体（期望 gate 的 404 not_found JSON）。通过的 3 个是 FullLimiter* 限流器单元测试（R-1 补强，实现已正确，非 RED）。
+
+## GREEN：同一命令（端点实现后）
+已通过! - 失败:     0，通过:    30，已跳过:     0，总计:    30，持续时间: 297 ms - Dfo.Server.HttpApi.Tests.dll (net10.0)
+
+## RED（启动 Warning）：dotnet test Server/tests/Dfo.Server.Host.Tests --no-build --filter "FullyQualifiedName~GateHttpHostTests|FullyQualifiedName~GmGameplayRouteTests|FullyQualifiedName~GmServerInfoHttpTests"
+  失败 Dfo.Server.Host.Tests.GateHttpHostTests.Without_a_gate_token_the_gate_paths_are_not_found_and_the_host_warns [1 s]
+   Assert.Single() Failure: The collection did not contain any matching items
+失败!  - 失败:     1，通过:    11，已跳过:     2，总计:    14，持续时间: 4 s - Dfo.Server.Host.Tests.dll (net10.0)
+
+## GREEN（加入启动 Warning 后）：同一命令
+  已跳过 Dfo.Server.Host.Tests.GateHttpHostTests.Status_reports_the_real_archive_digest_that_server_info_reports [1 ms]
+  已跳过 Dfo.Server.Host.Tests.GmGameplayRouteTests.Startup_writes_and_the_gm_bootstrap_run_as_startup_jobs [1 ms]
+已通过! - 失败:     0，通过:    12，已跳过:     2，总计:    14，持续时间: 3 s - Dfo.Server.Host.Tests.dll (net10.0)
+
+## 全量：dotnet test Server/86JP.Server.slnx --no-build
+已通过! - 失败:     0，通过:    73，已跳过:     9，总计:    82，持续时间: 209 ms - Dfo.Pvf.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   145，已跳过:     0，总计:   145，持续时间: 716 ms - Dfo.Server.HttpApi.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   675，已跳过:   360，总计:  1035，持续时间: 644 ms - Dfo.Server.Infrastructure.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:    25，已跳过:     0，总计:    25，持续时间: 5 s - DbMigrate.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   189，已跳过:    22，总计:   211，持续时间: 14 s - Dfo.Server.Networking.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:  2081，已跳过:    60，总计:  2141，持续时间: 12 s - Dfo.Server.Protocol.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   220，已跳过:    14，总计:   234，持续时间: 46 s - Dfo.Server.Host.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:  5796，已跳过:   594，总计:  6390，持续时间: 44 s - Dfo.Server.Application.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   457，已跳过:     0，总计:   457，持续时间: 59 s - Dfo.Server.Persistence.Tests.dll (net10.0)
+exit=0
+合计：通过 9661，失败 0，跳过 1059。失败详情：无。
+跳过数相对 TASK-01（1058）+1：新增的条件跳过 GateHttpHostTests.Status_reports_the_real_archive_digest_that_server_info_reports（PvfFact，本机无 Script.pvf）。

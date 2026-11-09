@@ -1,0 +1,17 @@
+  失败 Dfo.Server.Host.Tests.GmGameplayRouteTests.Startup_writes_and_the_gm_bootstrap_run_as_startup_jobs [18 s]
+失败!  - 失败:     1，通过:   242，已跳过:     1，总计:   244，持续时间: 3 m 5 s - Dfo.Server.Host.Tests.dll (net10.0)
+  失败 Dfo.Server.Networking.Tests.Characterization.SelectCharacterSuccessCharacterizationTests.Login_create_and_select_produce_the_recorded_transcript [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.SelectCharacterCompensationCharacterizationTests.A_failed_expired_item_cleanup_delivers_the_whole_refusal_pair_before_the_close [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.SelectCharacterCompensationCharacterizationTests.A_failed_quest_synchronization_after_publication_compensates_and_closes_the_connection [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.SelectCharacterCompensationCharacterizationTests.A_failed_quest_synchronization_delivers_the_whole_entry_batch_before_the_close [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.SelectCharacterCompensationCharacterizationTests.A_failed_expired_item_cleanup_refuses_the_entry_and_closes_the_connection [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyTowerRunCharacterizationTests.A_defeated_party_run_settles_and_departs_with_the_recorded_transcripts(name: "Boss") [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyTowerRunCharacterizationTests.A_defeated_party_run_settles_and_departs_with_the_recorded_transcripts(name: "Death") [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyTowerRunCharacterizationTests.A_leader_leaving_mid_run_hands_the_host_over_with_the_recorded_transcripts(name: "Death") [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyTowerRunCharacterizationTests.A_leader_leaving_mid_run_hands_the_host_over_with_the_recorded_transcripts(name: "Boss") [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyTowerCharacterizationTests.A_party_entering_the_tower_of_death_receives_the_recorded_transcripts [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyCharacterizationTests.A_disconnect_in_town_announces_the_departure_to_the_other_player [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyCharacterizationTests.Leaving_a_dungeon_produces_the_recorded_transcripts [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyCharacterizationTests.Leaving_a_party_projects_to_both_players [6 s]
+  失败 Dfo.Server.Networking.Tests.Characterization.PartyCharacterizationTests.A_party_entering_a_dungeon_produces_the_recorded_transcripts [6 s]
+失败!  - 失败:    14，通过:   200，已跳过:     0，总计:   214，持续时间: 2 m 45 s - Dfo.Server.Networking.Tests.dll (net10.0)

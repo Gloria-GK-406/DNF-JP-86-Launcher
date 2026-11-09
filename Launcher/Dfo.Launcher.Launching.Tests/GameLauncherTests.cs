@@ -3,7 +3,7 @@ using Dfo.Launcher.Contracts;
 using Dfo.Launcher.Contracts.Gateway;
 using Dfo.Launcher.Launching;
 
-namespace Dfo.Launcher.Tests.Launching;
+namespace Dfo.Launcher.Launching.Tests;
 
 public sealed class GameLauncherTests
 {

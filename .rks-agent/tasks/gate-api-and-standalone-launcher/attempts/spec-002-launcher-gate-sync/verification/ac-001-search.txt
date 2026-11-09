@@ -1,0 +1,1 @@
+Document/LauncherAuthRunbook.md:3:> **已失效（2026-11-09）**：本手册对应旧版 WPF 启动器与服务端旧的 v1 登录接口（`/api/launcher/v1/*`），该接口已在服务端 #304 中删除，仅作历史参考。现行约定见 `GameServer-Interface.md`。

@@ -12,3 +12,5 @@ __pycache__/
 *.pvf
 Launcher.ini
 preferences.json
+*.preferences.json
+Launcher.local.preferences.json

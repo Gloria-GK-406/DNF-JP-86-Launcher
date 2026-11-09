@@ -646,7 +646,7 @@ dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
       <div class="ph"><h1>服务端</h1><p>先绑定游戏服务端。绑定后网关按约定调用它的状态接口，取得版本、端口等信息；启动器启动时从网关获取，决定如何启动游戏。</p></div>
       <section class="panel bind"><div class="panel-head"><h2>绑定服务端</h2></div><div class="panel-body form">
         <div class="field"><label for="bN">服务器名称</label><input class="input" id="bN" maxlength="20" placeholder="后台里显示的名字"><span class="hint">只在后台显示，用来区分是哪台服务器</span></div>
-        <div class="field"><label for="bA">地址</label><input class="input mono" id="bA" placeholder="10.0.0.12:8090 或 game.example.com"><span class="hint">IP:端口或域名，网关会访问 <span class="mono">/internal/v1/status</span></span></div>
+        <div class="field"><label for="bA">地址</label><input class="input mono" id="bA" placeholder="10.0.0.12:8090 或 game.example.com"><span class="hint">IP:端口或域名，网关会访问 <span class="mono">/api/gate/v1/status</span></span></div>
         <div class="field"><label for="bT">授权 token</label><input class="input mono" id="bT" type="password" placeholder="在服务端配置里生成"><span class="hint">只保存在网关，后台不再显示明文</span></div>
         <div id="bRes"></div>
       </div><div class="panel-foot"><span class="grow"></span><button class="btn" id="bTest">连接并验证</button><button class="btn primary" id="bOk" disabled>绑定</button></div></section>`;
@@ -664,7 +664,7 @@ dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
       ['频道端口', stale('<span class="mono">203.0.113.7:7001</span>')],
       ['游戏端口', stale('<span class="mono">10010, 10011, 10100</span>')],
       ['后台路径', stale('<span class="mono">http://10.0.0.12:7080/gm/</span>')],
-      ['登录接口', stale('<span class="mono">/api/launcher/v1</span>')],
+      ['登录接口', stale('<span class="mono">/api/gate/v1</span>')],
     ];
     return `
       <div class="ph"><h1>服务端</h1></div>

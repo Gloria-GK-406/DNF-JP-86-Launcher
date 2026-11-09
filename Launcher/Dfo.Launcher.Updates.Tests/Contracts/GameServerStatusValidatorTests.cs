@@ -15,7 +15,7 @@ public sealed class GameServerStatusValidatorTests
           "launch": "a21",
           "channel": { "host": "203.0.113.7", "port": 7001 },
           "gamePorts": [10010, 10011, 10100],
-          "login": "/api/launcher/v1",
+          "login": "/api/gate/v1",
           "admin": "http://10.0.0.12:7080/gm/",
           "registration": true
         }
@@ -85,7 +85,7 @@ public sealed class GameServerStatusValidatorTests
         { "empty host", Mutate(d => d["channel"]!["host"] = "") },
         { "port zero", Mutate(d => d["channel"]!["port"] = 0) },
         { "port too big", Mutate(d => d["channel"]!["port"] = 65536) },
-        { "login no slash", Mutate(d => d["login"] = "api/launcher/v1") },
+        { "login no slash", Mutate(d => d["login"] = "api/gate/v1") },
         { "login protocol-relative", Mutate(d => d["login"] = "//evil.example/api") },
         { "login with query", Mutate(d => d["login"] = "/api?x=1") },
         { "login with backslash", Mutate(d => d["login"] = "/api\\v1") },
@@ -133,8 +133,8 @@ public sealed class GameServerStatusValidatorTests
     }
 
     [Theory]
-    [InlineData("/api/launcher/v1", "/api/launcher/v1/login", "/api/launcher/v1/register")]
-    [InlineData("/api/launcher/v1/", "/api/launcher/v1/login", "/api/launcher/v1/register")]
+    [InlineData("/api/gate/v1", "/api/gate/v1/login", "/api/gate/v1/register")]
+    [InlineData("/api/gate/v1/", "/api/gate/v1/login", "/api/gate/v1/register")]
     [InlineData("/", "/login", "/register")]
     public void LoginPrefixBuildsPaths(string login, string loginPath, string registerPath)
     {
