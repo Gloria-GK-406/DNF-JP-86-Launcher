@@ -51,15 +51,15 @@ workspace:
 
 | SC | Requirement | Progress | Evidence | Remaining gap | Constraint |
 |---|---|---|---|---|---|
-| SC-1 | gate status、token（环境变量优先于配置文件）、401、503、未配置 token 时不可用 | not_started | none | 服务端实现 | aligned |
-| SC-2 | gate register/login 与 v1 一致；带 token 时放行非 loopback 的 HTTP；XFF 只对有效 token 采信 | not_started | none | 服务端实现 | aligned |
-| SC-3 | 按 IP 对认证失败限流 | not_started | none | 服务端实现 | aligned |
-| SC-4 | 删除 v1；在用的调用方已迁移；限定范围搜索无残留 | not_started | none | 服务端实现 | aligned |
-| SC-5 | 服务端构建、测试通过；附录 B | not_started | none | 服务端实现 | aligned |
+| SC-1 | gate status、token（环境变量优先于配置文件）、401、503、未配置 token 时不可用 | satisfied | spec-001（`attempts/spec-001-server-gate-api/verification/completion-evidence.md`；服务端 `e7a6e5a27`） | — | aligned |
+| SC-2 | gate register/login 与 v1 一致；带 token 时放行非 loopback 的 HTTP；XFF 只对有效 token 采信 | satisfied | spec-001（`attempts/spec-001-server-gate-api/verification/completion-evidence.md`；服务端 `e7a6e5a27`） | — | aligned |
+| SC-3 | 按 IP 对认证失败限流 | satisfied | spec-001（`attempts/spec-001-server-gate-api/verification/completion-evidence.md`；服务端 `e7a6e5a27`） | — | aligned |
+| SC-4 | 删除 v1；在用的调用方已迁移；限定范围搜索无残留 | satisfied | spec-001（`attempts/spec-001-server-gate-api/verification/completion-evidence.md`；服务端 `e7a6e5a27`） | — | aligned |
+| SC-5 | 服务端构建、测试通过；附录 B | satisfied | spec-001（`attempts/spec-001-server-gate-api/verification/completion-evidence.md`；服务端 `e7a6e5a27`） | — | aligned |
 | SC-6 | 启动器仓的网关、mock、文档、e2e 同步 | not_started | none | spec-002 | aligned |
 | SC-7 | 共享启动库，联网版行为不变 | not_started | none | spec-003 | aligned |
 | SC-8 | 单机启动器 | not_started | none | spec-003 | aligned |
-| SC-9 | issue #304 更新 | not_started | none | spec-001 | aligned |
+| SC-9 | issue #304 更新 | satisfied | spec-001（`attempts/spec-001-server-gate-api/verification/completion-evidence.md`；服务端 `e7a6e5a27`）；issue #304 | — | aligned |
 
 ## Spec Attempts
 
@@ -67,4 +67,4 @@ Only the final row may have an empty `Git result`; that row is the active child.
 
 | # | Attempt | TaskContract | Outcome | Affects | Result | Git result |
 |---:|---|---|---|---|---|---|
-| 1 | `spec-001` | `attempts/spec-001-server-gate-api/TaskContract.md` | 服务端 gate API、token 认证与限流、退役 v1 并迁移调用方、更新 issue #304 | SC-1, SC-2, SC-3, SC-4, SC-5, SC-9 | | |
+| 1 | `spec-001` | `attempts/spec-001-server-gate-api/TaskContract.md` | 服务端 gate API、token 认证与限流、退役 v1 并迁移调用方、更新 issue #304 | SC-1, SC-2, SC-3, SC-4, SC-5, SC-9 | `attempts/spec-001-server-gate-api/spec-result.md`（completed） | 启动器仓 seal `e6f6631`；服务端 `feature/304-gate-api` `e7a6e5a27` |
