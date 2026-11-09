@@ -70,3 +70,35 @@ Only the final row may have an empty `Git result`; that row is the active child.
 | 1 | `spec-001` | `attempts/spec-001-server-gate-api/TaskContract.md` | 服务端 gate API、token 认证与限流、退役 v1 并迁移调用方、更新 issue #304 | SC-1, SC-2, SC-3, SC-4, SC-5, SC-9 | `attempts/spec-001-server-gate-api/spec-result.md`（completed） | 启动器仓 seal `e6f6631`；服务端 `feature/304-gate-api` `e7a6e5a27` |
 | 2 | `spec-002` | `attempts/spec-002-launcher-gate-sync/TaskContract.md` | 启动器仓同步 gate 约定：Contracts 路径、网关状态分类、mock、文档、e2e | SC-6 | `attempts/spec-002-launcher-gate-sync/spec-result.md`（completed） | seal `5dde2f2` |
 | 3 | `spec-003` | `attempts/spec-003-standalone-launcher/TaskContract.md` | 共享启动库与独立单机启动器（直连 gate，ini 配 token） | SC-7, SC-8 | `attempts/spec-003-standalone-launcher/spec-result.md`（completed） | seal `822f14d` |
+
+## Root Review
+
+- 评审：`reviews/root-review.md`，verdict **approved**，没有阻断项。
+- 评审范围：
+  - 服务端 `feature/304-gate-api`：`a60a0a400..e7a6e5a27`
+  - 启动器仓 `task/gate-api-and-standalone-launcher`：`7cefb3e..e85ccaa`
+- 结论：
+  - 用户六条原话都已落实；
+  - 跨仓库的 gate 约定（服务端代码、`GateApi.md`、`GameServer-Interface.md`、网关、mock、单机版客户端）逐项一致；
+  - Constraints 与 Scope Out 都守住了。
+
+## Root Verification
+
+- 结论：**passed**（2026-11-09）
+- 逐条 SC 的证据：
+  - SC-1～SC-5、SC-9：spec-001 完成验证（服务端 `e7a6e5a27`）；根级评审时在同一提交上重跑服务端 9 个测试程序集，全部通过（不带 PVF）。
+  - SC-6：spec-002 完成验证（`d18ebee`，含 e2e 复跑）。
+  - SC-7、SC-8：spec-003 完成验证（`8d14404`，含单机版实测复跑 22/22）。
+  - 根级在 `e85ccaa` 上重跑启动器仓全量测试：Launching 13、Updates 692、Gateway 341、Launcher 150、Standalone 229，全部通过（`reviews/root-launcher-tests.log`）。
+- Constraints 均为 aligned：
+  - token 不在两个仓库中，见根级评审的搜索结果；
+  - 服务端版本号未改，没有 PR；
+  - 联网版与网关的测试全部通过；
+  - 文档为中文，放在 `Document/`。
+- **既有测试缺陷，与本任务无关**：`Dfo.Launcher.Updates.Tests.Updates.ObjectDownloaderTests.DownloadsVerifiesAndStagesEveryObjectOnce`。
+  - 现象：单独运行时稳定失败，全量运行时多数通过。
+  - 原因：用 `Assert.Equal(result.Progress, last)` 比较两份进度快照，其中 `BytesPerSecond` 按真实耗时计算，两份不相等。
+  - 本任务没有改动 `ObjectDownloader` 及其测试。在基线 `7cefb3e` 的临时 worktree 中单独运行 5 次，5 次都失败，确认是既有问题。
+  - 另有两条偶发失败（见 spec-003 的 spec-result）。三条一并列为技术债，后续单独处理。
+- 联调时需要告知用户的事项：见三个子 Spec 的 spec-result，以及 `reviews/root-review.md` 的非阻断项第 1、2、5 条。
+- 服务端功能流程：用户实机测试与 PR 留到联调时处理，测试顺序见 spec-001 `spec.md` 的 Appendix U。
