@@ -69,3 +69,4 @@ Only the final row may have an empty `Git result`; that row is the active child.
 |---:|---|---|---|---|---|---|
 | 1 | `spec-001` | `attempts/spec-001-server-gate-api/TaskContract.md` | 服务端 gate API、token 认证与限流、退役 v1 并迁移调用方、更新 issue #304 | SC-1, SC-2, SC-3, SC-4, SC-5, SC-9 | `attempts/spec-001-server-gate-api/spec-result.md`（completed） | 启动器仓 seal `e6f6631`；服务端 `feature/304-gate-api` `e7a6e5a27` |
 | 2 | `spec-002` | `attempts/spec-002-launcher-gate-sync/TaskContract.md` | 启动器仓同步 gate 约定：Contracts 路径、网关状态分类、mock、文档、e2e | SC-6 | `attempts/spec-002-launcher-gate-sync/spec-result.md`（completed） | seal `5dde2f2` |
+| 3 | `spec-003` | `attempts/spec-003-standalone-launcher/TaskContract.md` | 共享启动库与独立单机启动器（直连 gate，ini 配 token） | SC-7, SC-8 | | |
