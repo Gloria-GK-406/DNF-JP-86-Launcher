@@ -26,7 +26,7 @@
 ## Execution Configuration
 
 - Profile: `focused-delivery` with `sdd-lite`; long-running: `no`
-- Spec baseline: 启动器仓中登记本行的那次 map 提交
+- Spec baseline: 启动器仓 `8b53086`（登记本行的 map 提交）
 - Gates: implementation auto; review auto; verification auto
 - Bound methods: implementation: test-driven-development
 - Artifact path overrides: none
