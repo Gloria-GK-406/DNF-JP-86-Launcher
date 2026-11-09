@@ -27,7 +27,7 @@ public enum MockGameServerMode
     /// <summary>一律 429 <c>too_many_requests</c>（模拟该来源 token 失败过多被限流）。注册、登录同样 429。</summary>
     RateLimited,
 
-    /// <summary>一律 503 <c>service_unavailable</c>（模拟服务端未就绪）。注册、登录同样 503。</summary>
+    /// <summary>token 正确时 503 <c>service_unavailable</c>（模拟服务端未就绪；与服务端一样先认证，token 错误仍为 401）。注册、登录同样。</summary>
     NotReady,
 
     /// <summary>三个 gate 端点一律 404 <c>not_found</c>（模拟服务端未配置 gate token）。</summary>
@@ -90,6 +90,8 @@ public sealed class MockGameServer : IAsyncDisposable
     private static readonly JsonSerializerOptions LenientJson = new(JsonSerializerDefaults.Web);
 
     private static readonly ApiError UnauthorizedError = new("unauthorized", "token 缺失或不匹配。");
+
+    private static readonly ApiError NotReadyError = new("service_unavailable", "服务暂不可用，请稍后重试。");
 
     private readonly object gate = new();
     private readonly List<MockGameServerRequest> requests = [];
@@ -290,6 +292,11 @@ public sealed class MockGameServer : IAsyncDisposable
             return WriteUnauthorizedAsync(context);
         }
 
+        if (current == MockGameServerMode.NotReady)
+        {
+            return WriteJsonAsync(context, StatusCodes.Status503ServiceUnavailable, NotReadyError);
+        }
+
         return WriteJsonAsync(context, StatusCodes.Status200OK, status);
     }
 
@@ -373,6 +380,11 @@ public sealed class MockGameServer : IAsyncDisposable
         if (current == MockGameServerMode.Unauthorized || !this.IsAuthorized(context))
         {
             return (StatusCodes.Status401Unauthorized, UnauthorizedError);
+        }
+
+        if (current == MockGameServerMode.NotReady)
+        {
+            return (StatusCodes.Status503ServiceUnavailable, NotReadyError);
         }
 
         if (malformed || body is null)
@@ -474,11 +486,13 @@ public sealed class MockGameServer : IAsyncDisposable
     private bool IsAuthorized(HttpContext context) =>
         string.Equals(context.Request.Headers.Authorization.ToString(), "Bearer " + this.options.Token, StringComparison.Ordinal);
 
-    /// <summary><see cref="MockGameServerMode.RateLimited"/>、<see cref="MockGameServerMode.NotReady"/>、<see cref="MockGameServerMode.GateDisabled"/> 对三个 gate 端点的统一回应，与服务端 gate 约定的状态码和 code 一致。</summary>
+    /// <summary>
+    /// 在认证之前就回应的模式：<see cref="MockGameServerMode.RateLimited"/>、<see cref="MockGameServerMode.GateDisabled"/>，与服务端 gate 约定一致。
+    /// <see cref="MockGameServerMode.NotReady"/> 与服务端一样在认证通过之后才回应，见 <see cref="NotReadyError"/>。
+    /// </summary>
     private static (int StatusCode, ApiError Error)? ModeRefusal(MockGameServerMode mode) => mode switch
     {
         MockGameServerMode.RateLimited => (StatusCodes.Status429TooManyRequests, new ApiError("too_many_requests", "授权失败次数过多，请稍后重试。")),
-        MockGameServerMode.NotReady => (StatusCodes.Status503ServiceUnavailable, new ApiError("service_unavailable", "服务暂不可用，请稍后重试。")),
         MockGameServerMode.GateDisabled => (StatusCodes.Status404NotFound, new ApiError("not_found", "接口不存在。")),
         _ => null,
     };

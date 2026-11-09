@@ -197,6 +197,32 @@ public sealed class FreshnessAndProbeTests : IAsyncLifetime
         Assert.Equal(ServerHealth.Unreachable, ServerPoller.Classify(result, previous: null, Now).Health);
     }
 
+    [Fact]
+    public async Task StatusTimeoutIsUnreachable()
+    {
+        // 测试宿主把 Gateway:ServerTimeoutSeconds 设为 3。
+        await using var server = await ScriptedServer.StartAsync(context => Task.Delay(Timeout.Infinite, context.RequestAborted));
+
+        var result = await this.Binding.ProbeAsync(server.BaseUri.ToString(), GatewayTestHost.Token);
+
+        Assert.Equal(ServerProbeOutcome.Unreachable, result.Outcome);
+        Assert.Equal("超时（3 秒）。", result.Detail);
+        Assert.Equal(ServerHealth.Unreachable, ServerPoller.Classify(result, previous: null, Now).Health);
+    }
+
+    [Theory]
+    [InlineData(500)]
+    [InlineData(502)]
+    public async Task OtherServerErrorsAreNotAServer(int statusCode)
+    {
+        await using var server = await ScriptedServer.StartAsync(ScriptedServer.Status(statusCode));
+
+        var result = await this.Binding.ProbeAsync(server.BaseUri.ToString(), GatewayTestHost.Token);
+
+        Assert.Equal(ServerProbeOutcome.NotAServer, result.Outcome);
+        Assert.Equal($"http {statusCode}", result.Detail);
+    }
+
     [Theory]
     [InlineData(HttpRequestError.InvalidResponse, true)]
     [InlineData(HttpRequestError.HttpProtocolError, true)]

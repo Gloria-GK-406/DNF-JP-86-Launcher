@@ -136,7 +136,7 @@ function Invoke-E2eServerRefresh {
     return $response.Json
 }
 
-# 绑定服务端；返回 { Status, Text, Json }（失败时 400 + code：token_rejected / not_a_server / unreachable）。
+# 绑定服务端；返回 { Status, Text, Json }（失败时 400 + code：token_rejected / not_a_server / server_not_ready / unreachable）。
 function Set-E2eServerBinding {
     param([string]$Name, [string]$Address, [string]$Token)
     return Invoke-E2eAdmin -Method POST -Path 'server/bind' -Body @{ name = $Name; address = $Address; token = $Token }

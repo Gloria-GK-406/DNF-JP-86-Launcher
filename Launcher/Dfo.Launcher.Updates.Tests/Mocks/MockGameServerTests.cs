@@ -135,6 +135,18 @@ public sealed class MockGameServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task NotReadyModeAuthenticatesFirst()
+    {
+        this.server.SetMode(MockGameServerMode.NotReady);
+
+        using var status = await this.SendStatusAsync("Bearer wrong-token");
+        using var login = await this.PostAsync(LoginPath, "alice", "secret", token: "wrong");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, status.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Fact]
     public async Task DownModeFailsTheConnection()
     {
         this.server.SetMode(MockGameServerMode.Down);

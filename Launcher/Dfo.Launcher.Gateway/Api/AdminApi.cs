@@ -287,7 +287,7 @@ public static class AdminApi
         {
             ServerProbeOutcome.Ok => Json(ServerView.Build(monitor.GetEffective(), maintenance.Get(), versions.GetEffective())),
             ServerProbeOutcome.TokenRejected => PublicApi.Error(
-                StatusCodes.Status400BadRequest, AdminErrorCodes.TokenRejected, $"服务端拒绝了这个 token：{result.Detail}。"),
+                StatusCodes.Status400BadRequest, AdminErrorCodes.TokenRejected, $"{result.Detail}。"),
             ServerProbeOutcome.NotReady => PublicApi.Error(
                 StatusCodes.Status400BadRequest, AdminErrorCodes.ServerNotReady, $"{result.Detail}。"),
             ServerProbeOutcome.NotAServer => PublicApi.Error(

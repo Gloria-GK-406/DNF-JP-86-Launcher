@@ -138,11 +138,7 @@ Kestrel 实际收到的 `Request.IsHttps` 和 TCP 对端是否 loopback，因此
    dotnet Dfo.Server.Host.dll
    ```
 
-3. 在另一个 PowerShell 验证 bootstrap：
-
-   ```powershell
-   （旧 v1 的 bootstrap 接口已删除，本步骤不再适用。）
-   ```
+3. （原为验证 bootstrap；旧 v1 的 bootstrap 接口已删除，本步骤不再适用。）
 
 4. 把示例复制为 Launcher 发布目录中的 `Launcher.ini`，保持同一 loopback BaseUrl，然后启动
    `Dfo.Launcher.exe`。界面应先显示检查状态，再进入登录/注册表单。用注册页创建新账号后回到登录页；
