@@ -61,3 +61,4 @@ Only the final row may have an empty `Git result`; that row is the active child.
 
 | # | Attempt | TaskContract | Outcome | Affects | Result | Git result |
 |---:|---|---|---|---|---|---|
+| 1 | `spec-001` | `attempts/spec-001-server-gate-api/TaskContract.md` | 服务端 gate API、token 认证与限流、退役 v1 并迁移调用方、更新 issue #304 | SC-1, SC-2, SC-3, SC-4, SC-5, SC-9 | | |
