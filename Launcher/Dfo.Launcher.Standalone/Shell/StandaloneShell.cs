@@ -516,7 +516,7 @@ public sealed class StandaloneShell : IDisposable
             }
             finally
             {
-                Volatile.Write(ref this.checking, 0);
+                Interlocked.Exchange(ref this.checking, 0);
             }
 
             if (Volatile.Read(ref this.retryPending) == 0)

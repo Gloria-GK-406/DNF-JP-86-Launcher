@@ -212,12 +212,13 @@ public sealed class LauncherAppTests : IDisposable
         this.harness.Gate.StatusGate = null;
         pending.SetResult();
 
+        // 顶栏与进度区各自排队重绘，两处断言放在同一次等待里。
         app.WaitForAssertion(() =>
         {
             Assert.Equal("服务器正常", app.Find(".pl b").TextContent);
             Assert.Empty(app.FindAll(".sub button"));
+            Assert.Equal("服务器正常", app.Find(".srv span").TextContent);
         });
-        Assert.Equal("服务器正常", app.Find(".srv span").TextContent);
         Assert.Equal(3, this.harness.Gate.StatusCalls);
     }
 
@@ -231,10 +232,13 @@ public sealed class LauncherAppTests : IDisposable
 
         Click(app, ".primary");
 
-        app.WaitForAssertion(() => Assert.Equal("token 错误", app.Find(".srv span").TextContent));
-        Assert.Equal("player", app.Find(".who b").TextContent);
-        Assert.Equal("Launcher.ini 中的 Token 与服务端不一致", app.Find(".acct .err").TextContent);
-        Assert.Equal("token 错误", app.Find(".pl b").TextContent);
+        app.WaitForAssertion(() =>
+        {
+            Assert.Equal("token 错误", app.Find(".srv span").TextContent);
+            Assert.Equal("player", app.Find(".who b").TextContent);
+            Assert.Equal("Launcher.ini 中的 Token 与服务端不一致", app.Find(".acct .err").TextContent);
+            Assert.Equal("token 错误", app.Find(".pl b").TextContent);
+        });
         Assert.Equal(["重试"], app.FindAll(".sub button").Select(button => button.TextContent));
         Assert.Empty(this.harness.Game.Launched);
     }
