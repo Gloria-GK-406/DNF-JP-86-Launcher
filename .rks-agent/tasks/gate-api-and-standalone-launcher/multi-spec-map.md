@@ -1,0 +1,63 @@
+---
+kind: rks-multi-spec-map
+contract:
+  path: ./TaskContract.md
+  revision: 4
+workspace:
+  repository_root: E:/Project/DNF/DNF-JP-86-Launcher
+  task_root: E:/Project/DNF/DNF-JP-86-Launcher/.rks-agent/tasks/gate-api-and-standalone-launcher
+  code_root: E:/Project/DNF/DNF-JP-86-Launcher
+  branch: task/gate-api-and-standalone-launcher
+  baseline: 7cefb3e0552dca4580a46733f5edb08dfba96b59
+  baseline_evidence: "git switch -c task/gate-api-and-standalone-launcher from claude/project-thread-550fso @7cefb3e; status clean except this task folder. Server: git worktree add -b feature/304-gate-api E:/Project/DNF/DNF-JP-86-Server-gate origin/main @a60a0a4 (clean)."
+  secondary_workspace:
+    repository_root: E:/Project/DNF/DNF-JP-86-Server
+    code_root: E:/Project/DNF/DNF-JP-86-Server-gate
+    branch: feature/304-gate-api
+    baseline: a60a0a4002c04618242036abeba3f3b768f6a9e0
+---
+
+# Multi-Spec Map
+
+## Multi-Spec Boundary
+
+本任务分成三个结果，各自独立验收、独立回滚：
+
+- **服务端 gate API**：在服务端仓的功能分支上实现，之后的 PR 要等用户实机测试。
+- **启动器仓的约定同步**：网关、mock、文档和 e2e 环境跟随新约定。
+- **共享启动库与单机启动器**：新增项目，与联网版的生命周期分开。
+
+跨仓库的适配方式见 `routing-decision.md` 的"跨仓库适配"一节。
+
+## Overall Direction
+
+- 顺序：spec-001 服务端 gate API → spec-002 启动器仓约定同步 → spec-003 共享启动库与单机启动器。
+- 共享约定以 spec-001 落定的 gate 接口为准（路径、`Authorization: Bearer`、两种 401 的 `code`、状态字段）。启动器仓的 `Document/GameServer-Interface.md` 在 spec-002 中同步更新。
+- 单机启动器只依赖 `Dfo.Launcher.Contracts` 和共享启动库。状态接口和登录接口直接用 Contracts 中的服务端模型，即 `GameServerStatus` 与登录请求、响应。
+
+## Controller Progress
+
+- Derive the root phase from this map, the attempt rows, child artifacts, and Git with `references/controller-transitions.md`.
+- Commit this map alone after adding or sealing a row and after appending root review, verification, or block evidence.
+- On interruption, finish a fully proven transition, restart work that left no mutation, or block when partial mutation cannot be classified.
+
+## Success Condition Progress
+
+| SC | Requirement | Progress | Evidence | Remaining gap | Constraint |
+|---|---|---|---|---|---|
+| SC-1 | gate status、token（环境变量优先于配置文件）、401、503、未配置 token 时不可用 | not_started | none | 服务端实现 | aligned |
+| SC-2 | gate register/login 与 v1 一致；带 token 时放行非 loopback 的 HTTP；XFF 只对有效 token 采信 | not_started | none | 服务端实现 | aligned |
+| SC-3 | 按 IP 对认证失败限流 | not_started | none | 服务端实现 | aligned |
+| SC-4 | 删除 v1；在用的调用方已迁移；限定范围搜索无残留 | not_started | none | 服务端实现 | aligned |
+| SC-5 | 服务端构建、测试通过；附录 B | not_started | none | 服务端实现 | aligned |
+| SC-6 | 启动器仓的网关、mock、文档、e2e 同步 | not_started | none | spec-002 | aligned |
+| SC-7 | 共享启动库，联网版行为不变 | not_started | none | spec-003 | aligned |
+| SC-8 | 单机启动器 | not_started | none | spec-003 | aligned |
+| SC-9 | issue #304 更新 | not_started | none | spec-001 | aligned |
+
+## Spec Attempts
+
+Only the final row may have an empty `Git result`; that row is the active child. Seal a row by writing its result path and its seal or rollback commit, and never reopen it.
+
+| # | Attempt | TaskContract | Outcome | Affects | Result | Git result |
+|---:|---|---|---|---|---|---|
