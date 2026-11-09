@@ -28,7 +28,7 @@
 ## Execution Configuration
 
 - Profile: `planned-delivery` with `sdd-governed`; long-running: `no`
-- Spec baseline: 启动器仓中登记本行的 map 提交
+- Spec baseline: 启动器仓 `32e6865`（登记本行的 map 提交）
 - Gates: spec-review auto; plan-review auto; implementation auto; drift-check auto; final-review auto; verification auto
 - Bound methods: implementation: test-driven-development
 - Artifact path overrides: none
