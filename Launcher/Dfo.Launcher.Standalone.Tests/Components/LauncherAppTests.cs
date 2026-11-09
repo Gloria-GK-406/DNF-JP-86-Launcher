@@ -165,6 +165,62 @@ public sealed class LauncherAppTests : IDisposable
         Assert.False(app.Find(".primary").HasAttribute("disabled"));
     }
 
+    /// <summary>变更挑战 CH-2(a)：启动失败之后服务器不再就绪，进度区改为服务器状态与"重试"；恢复就绪后不再出现"启动失败"。</summary>
+    [Fact]
+    public void A_server_problem_after_a_launch_error_takes_the_progress_area_with_retry()
+    {
+        this.harness.Preferences.Loaded = new LauncherPreferences("player", "secret", true);
+        this.harness.Gate.Login = FakeGate.Outcome<LoginResponse>(GateOutcome.InvalidResponse, 500, "internal_error", "内部错误。");
+        var app = this.Render();
+        app.WaitForAssertion(() => Assert.False(app.Find(".primary").HasAttribute("disabled")));
+        Click(app, ".primary");
+        app.WaitForAssertion(() => Assert.Equal("启动失败", app.Find(".pl b").TextContent));
+
+        this.harness.Gate.Status = FakeGate.Outcome<GameServerStatus>(GateOutcome.TokenRejected, 401);
+        this.harness.Clock.FireAll();
+
+        app.WaitForAssertion(() => Assert.Equal("token 错误", app.Find(".pl b").TextContent));
+        Assert.Equal("Launcher.ini 中的 Token 与服务端不一致", app.Find(".sub span").TextContent);
+        Assert.Equal(["重试"], app.FindAll(".sub button").Select(button => button.TextContent));
+
+        this.harness.Gate.Status = FakeGate.Ok(ShellHarness.Status());
+        this.harness.Clock.FireAll();
+
+        app.WaitForAssertion(() => Assert.Equal("服务器正常", app.Find(".pl b").TextContent));
+        Assert.Empty(app.FindAll(".sub span"));
+        Assert.Empty(app.FindAll(".sub button"));
+        Assert.False(app.Find(".primary").HasAttribute("disabled"));
+    }
+
+    /// <summary>变更挑战 CH-2(b)：自动刷新在途时点进度区的"重试"，在途检查结束后按改好的配置再查一次。</summary>
+    [Fact]
+    public void Retry_clicked_during_an_automatic_refresh_checks_again_with_the_new_configuration()
+    {
+        var fixedToken = TestTokens.Create();
+        this.harness.Gate.StatusFor = configuration => configuration.Token == fixedToken
+            ? FakeGate.Ok(ShellHarness.Status())
+            : FakeGate.Unreachable<GameServerStatus>();
+        var app = this.Render();
+        app.WaitForAssertion(() => Assert.Equal(["重试"], app.FindAll(".sub button").Select(button => button.TextContent)));
+
+        this.harness.Gate.StatusGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        this.harness.Clock.FireAll();
+        app.WaitForAssertion(() => Assert.Equal(2, this.harness.Gate.StatusCalls));
+        this.harness.Configuration.Text = ShellHarness.Ini(ShellHarness.BaseUrl, fixedToken);
+        Click(app, ".sub button");
+        var pending = this.harness.Gate.StatusGate;
+        this.harness.Gate.StatusGate = null;
+        pending.SetResult();
+
+        app.WaitForAssertion(() =>
+        {
+            Assert.Equal("服务器正常", app.Find(".pl b").TextContent);
+            Assert.Empty(app.FindAll(".sub button"));
+        });
+        Assert.Equal("服务器正常", app.Find(".srv span").TextContent);
+        Assert.Equal(3, this.harness.Gate.StatusCalls);
+    }
+
     [Fact]
     public void A_server_rejection_while_starting_shows_on_the_signed_in_card_and_in_the_progress_area()
     {

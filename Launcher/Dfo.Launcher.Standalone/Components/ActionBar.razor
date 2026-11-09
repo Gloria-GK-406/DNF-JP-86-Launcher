@@ -48,7 +48,10 @@
         bool IsError = false,
         Func<Task>? Retry = null);
 
-    /// <summary>启动错误优先，其次启动中与运行中，最后是服务器状态：标题为胶囊文字，详情为提示，非就绪时带"重试"。</summary>
+    /// <summary>
+    /// 启动错误优先（Shell 只在服务器就绪时给出，不会挡住非就绪的服务器状态），其次启动中与运行中，
+    /// 最后是服务器状态：标题为胶囊文字，详情为提示，非就绪时带"重试"。
+    /// </summary>
     private Progress Describe()
     {
         if (Shell.LaunchError is { } launchError)

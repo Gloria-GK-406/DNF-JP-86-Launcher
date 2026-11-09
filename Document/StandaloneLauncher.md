@@ -70,9 +70,9 @@
 
 ## 6. 覆盖旧版单机启动器
 
-旧版单机启动器（`Dfo.Launcher.exe`，例如一键启动包里的那份）是自包含发布的 WPF 程序，把自己的运行时文件放在游戏目录。新版不会读取旧版的任何文件，但旧文件留在目录里会与新版的运行时文件混在一起，所以要先删旧文件，再拷新产物。
+旧版单机启动器（`Dfo.Launcher.exe`，例如一键启动包里的那份）是自包含发布的 WPF 程序，把自己的运行时文件放在游戏目录。新版不会读取旧版的任何文件，但旧文件留在目录里会与新版的运行时文件混在一起，所以要先把旧文件移出游戏目录，再拷新产物。
 
-删除清单以游戏目录中旧版发布产物自带的 `Dfo.Launcher.deps.json` 为准，包括：
+移出清单以游戏目录中旧版发布产物自带的 `Dfo.Launcher.deps.json` 为准，包括：
 
 1. 启动器文件：`Dfo.Launcher.exe`、`Dfo.Launcher.deps.json`、`Dfo.Launcher.runtimeconfig.json`、`Dfo.Launcher.pdb`；
 2. `Dfo.Launcher.deps.json` 中 `targets` 下 `runtimeTarget` 一项列出的全部 `runtime`、`native`、`resources` 文件（含 `Dfo.Launcher.dll` 与 .NET、WPF 运行时文件）；
@@ -82,11 +82,16 @@
 
 步骤：
 
-1. 关闭旧版启动器。
-2. 记下旧 `Launcher.ini` 中的地址，然后在 Windows PowerShell 中执行下面的脚本，删除旧版文件：
+1. 先确认服务端已经提供 gate 接口：
+   - 向服务端管理员要到 token（见第 5 节）。
+   - 在游戏目录之外的发布目录里按第 4 节写好 `Launcher.ini`，运行其中的 `DfoLauncherLocal.exe`，顶栏显示 `服务器正常` 后关闭，再继续。
+   - 显示 `服务器不可用`（`服务端未启用 gate 接口或地址不对`）时，说明服务端还没提供 gate 接口或地址不对，不要覆盖旧版。
+2. 关闭旧版启动器。
+3. 记下旧 `Launcher.ini` 中的地址，然后在 Windows PowerShell 中执行下面的脚本。脚本不删除文件，而是把旧版文件按原来的相对路径移进游戏目录下新建的备份目录 `OldLauncher-backup-<时间>`：
 
    ```powershell
    $game = 'D:\DNF'   # 游戏目录
+   $backup = Join-Path $game ('OldLauncher-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
    $json = [IO.File]::ReadAllText((Join-Path $game 'Dfo.Launcher.deps.json')) | ConvertFrom-Json
    $files = New-Object System.Collections.Generic.List[string]
    foreach ($name in 'Dfo.Launcher.exe', 'Dfo.Launcher.deps.json', 'Dfo.Launcher.runtimeconfig.json', 'Dfo.Launcher.pdb') {
@@ -110,7 +115,11 @@
    $files = @($files | Select-Object -Unique)
    foreach ($file in $files) {
        $path = Join-Path $game $file
-       if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
+       if (Test-Path -LiteralPath $path -PathType Leaf) {
+           $target = Join-Path $backup $file
+           New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+           Move-Item -LiteralPath $path -Destination $target
+       }
    }
    foreach ($culture in @($files | Where-Object { $_.Contains('\') } | ForEach-Object { $_.Split('\')[0] } | Select-Object -Unique)) {
        $path = Join-Path $game $culture
@@ -120,9 +129,13 @@
    }
    ```
 
-3. 把新版发布目录的全部内容拷进游戏目录，例如 `robocopy <发布目录> D:\DNF /E`。
-4. 改写 `Launcher.ini`。旧格式只有 `BaseUrl`，不能原样保留，必须按第 4 节写成带 `Token` 的新格式；`BaseUrl` 填服务端 `LauncherAuth:ListenUrl` 的地址。
-5. 旧版的 `Launcher.preferences.json`（记住的账号）不会被新版读取，可以删除。新版的偏好文件是 `Launcher.local.preferences.json`。
+   脚本最后只删除移空了的语言目录。
+4. 把新版发布目录的全部内容拷进游戏目录，例如 `robocopy <发布目录> D:\DNF /E`。
+5. 改写 `Launcher.ini`。旧格式只有 `BaseUrl`，不能原样保留，必须按第 4 节写成带 `Token` 的新格式；`BaseUrl` 填服务端 `LauncherAuth:ListenUrl` 的地址。
+6. 旧版的 `Launcher.preferences.json`（记住的账号）不会被新版读取，可以删除。新版的偏好文件是 `Launcher.local.preferences.json`。
+7. 运行新版，确认可以正常登录、进入游戏后，再删除备份目录。要回退时，先移走新版的发布产物（第 2 节的清单），再把备份目录里的内容按原相对路径移回游戏目录。
+
+一键启动包：包内的 `Server\Start-OneKey.ps1` 把 `Dfo.Launcher.exe` 列为必需文件，并按这个名字查找和启动启动器。覆盖之后，要把脚本中的 `Dfo.Launcher.exe`（启动器路径和查找已打开启动器时的进程名两处）改成 `DfoLauncherLocal.exe`，否则 `一键启动.bat` 会报 `Required file is missing` 并退出。
 
 ## 7. 部署边界
 
@@ -135,6 +148,7 @@
   | WebView2 用户数据 | `%LOCALAPPDATA%\DfoLauncherLocal\WebView2` | `%LOCALAPPDATA%\DfoLauncher\WebView2` |
   | 偏好文件（游戏目录） | `Launcher.local.preferences.json` | `Launcher.preferences.json` |
 
+- 设置了环境变量 `WEBVIEW2_USER_DATA_FOLDER` 时，WebView2 改用它指向的目录，程序设置的上表 WebView2 用户数据目录不再生效。
 - 同一游戏目录只能运行一个单机版实例，再次打开会激活已有窗口。
 - 自包含发布带来的运行时文件见第 3 节。
 
@@ -148,7 +162,7 @@
 
 ## 9. 状态提示对照
 
-顶栏状态胶囊与底部进度区标题的文字相同，进度区详情是下表的提示；出错或未就绪时带"重试"，正在连接时不带。启动时检查一次，此后每 60 秒自动刷新，点"重试"立即检查。
+顶栏状态胶囊与底部进度区标题的文字相同，进度区详情是下表的提示；出错或未就绪时带"重试"，正在连接时不带。启动时检查一次，此后每 60 秒自动刷新，点"重试"立即检查；检查还没结束时点"重试"，会在这次检查结束后按重新读取的配置再查一次，连点多次也只补查一次。
 
 | status 结果 | 胶囊文字 | 提示 |
 |---|---|---|
@@ -165,7 +179,7 @@
 
 | 结果 | 界面 |
 |---|---|
-| `invalid_credentials`，或 400 带 `fieldErrors` | 账号区显示服务端给出的消息，服务器状态不变 |
+| `invalid_credentials`、400 `invalid_request`（带或不带 `fieldErrors`） | 账号区显示服务端给出的消息，带 `fieldErrors` 时改为逐个字段显示各字段的消息；服务器状态不变 |
 | `account_exists` | 账号区显示服务端给出的消息 |
 | `unauthorized`、`too_many_requests` | 服务器状态变为 `token 错误` |
 | 503 `service_unavailable` | 服务器状态变为 `服务器不可用`（`服务器暂不可用`） |
@@ -174,6 +188,12 @@
 | 3xx、500、其他状态码、非 JSON 错误体 | `操作失败，请重试。`，服务器状态不变 |
 | 注册时两次密码不一致 | `两次输入的密码不一致。`，不发请求 |
 | 注册成功 | 回到登录表单，`账号注册成功，请登录。` |
+
+开始游戏（点"开始游戏"时才向服务端登录）与注册的区别：
+
+- 登录得到上表第一行的账号类错误时，账号卡换回登录表单，账号保留、密码清空，错误显示在表单上。
+- 登录得到 3xx、500 等通用失败时，`操作失败，请重试。` 显示在底部进度区的 `启动失败` 下，而不是账号区；缺少 `DNF.exe`、启动方式不受支持等启动错误也显示在这里。账号卡保持登录，可以直接再点"开始游戏"。
+- 进度区的 `启动失败` 只在服务器正常时显示。服务器状态一变化（例如自动刷新发现 token 错误），进度区就改为服务器状态、提示和"重试"，服务器恢复正常后也不再显示之前的 `启动失败`。
 
 ## 附录：一键启动包中旧版单机启动器的文件
 

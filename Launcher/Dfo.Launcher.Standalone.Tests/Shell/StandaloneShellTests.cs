@@ -1,6 +1,7 @@
 using Dfo.Launcher.Contracts.GameServer;
 using Dfo.Launcher.Contracts.Gateway;
 using Dfo.Launcher.Launching;
+using Dfo.Launcher.Standalone.Configuration;
 using Dfo.Launcher.Standalone.Gate;
 using Dfo.Launcher.Standalone.Preferences;
 using Dfo.Launcher.Standalone.Shell;
@@ -222,7 +223,7 @@ public sealed class StandaloneShellTests
         await ShellHarness.WaitUntilAsync(() => harness.Gate.StatusCalls == 2);
         harness.Clock.FireAll();
 
-        // 进行中的刷新不被重入：重试立即返回，不再发请求。
+        // 进行中的刷新不被重入：定时触发被跳过；重试立即返回，在途期间不再发请求（只记下待重试，见 CH-2(b) 的用例）。
         var retry = shell.RetryAsync();
         Assert.True(retry.IsCompleted);
         await retry;
@@ -233,7 +234,7 @@ public sealed class StandaloneShellTests
         harness.Gate.StatusGate = null;
         pending.SetResult();
 
-        // 上一次刷新在线程池上收尾；收尾之后的定时触发才会再查。
+        // 上一次刷新在线程池上收尾；收尾之后才会再查（补查待重试，或之后的定时触发）。
         await ShellHarness.WaitUntilAsync(() =>
         {
             harness.Clock.FireAll();
@@ -261,6 +262,120 @@ public sealed class StandaloneShellTests
         harness.Gate.StatusGate.SetResult();
         await retry;
         Assert.Equal(ServerState.Ready, shell.Server);
+    }
+
+    /// <summary>变更挑战 CH-2(b)：初始检查还没结束时点"重试"，不能被吞掉；初始检查结束后按新配置再查一次。</summary>
+    [Fact]
+    public async Task A_retry_during_the_first_check_checks_again_with_the_new_configuration_afterwards()
+    {
+        var harness = new ShellHarness();
+        var fixedToken = TestTokens.Create();
+        harness.Gate.StatusFor = TokenDecides(fixedToken);
+        harness.Gate.StatusGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var shell = harness.Create();
+
+        var initializing = shell.InitializeAsync();
+        await ShellHarness.WaitUntilAsync(() => harness.Gate.StatusCalls == 1);
+        harness.Configuration.Text = ShellHarness.Ini(ShellHarness.BaseUrl, fixedToken);
+        var retry = shell.RetryAsync();
+
+        var pending = harness.Gate.StatusGate;
+        harness.Gate.StatusGate = null;
+        pending.SetResult();
+        await initializing;
+        await retry;
+
+        Assert.Equal(ServerState.Ready, shell.Server);
+        Assert.Equal(2, harness.Gate.StatusCalls);
+        Assert.Equal(fixedToken, harness.Gate.Configured[^1].Token);
+    }
+
+    /// <summary>变更挑战 CH-2(b)：自动刷新在途时点"重试"，在途检查结束后立即按新配置补查一次；多次点击只补一次。</summary>
+    [Fact]
+    public async Task Retries_during_an_automatic_refresh_are_merged_into_one_check_with_the_new_configuration()
+    {
+        var harness = new ShellHarness();
+        var fixedToken = TestTokens.Create();
+        harness.Gate.StatusFor = TokenDecides(fixedToken);
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+        Assert.Equal(ServerState.TokenRejected, shell.Server);
+
+        harness.Gate.StatusGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Clock.FireAll();
+        await ShellHarness.WaitUntilAsync(() => harness.Gate.StatusCalls == 2);
+        harness.Configuration.Text = ShellHarness.Ini(ShellHarness.BaseUrl, fixedToken);
+        for (var click = 0; click < 3; click++)
+        {
+            var retry = shell.RetryAsync();
+            Assert.True(retry.IsCompleted);
+            await retry;
+        }
+
+        Assert.Equal(2, harness.Gate.StatusCalls);
+        var pending = harness.Gate.StatusGate;
+        harness.Gate.StatusGate = null;
+        pending.SetResult();
+
+        await ShellHarness.WaitUntilAsync(() => shell.Server == ServerState.Ready);
+        await Task.Delay(100);
+        Assert.Equal(3, harness.Gate.StatusCalls);
+        Assert.Equal(fixedToken, harness.Gate.Configured[^1].Token);
+    }
+
+    /// <summary>变更挑战 CH-2(a)：服务器不再就绪时丢掉启动错误，恢复就绪后也不再出现过时的启动错误。</summary>
+    [Fact]
+    public async Task A_launch_error_is_dropped_when_the_server_stops_being_ready_and_does_not_return_after_recovery()
+    {
+        var harness = new ShellHarness();
+        harness.Preferences.Loaded = new LauncherPreferences("player", "secret", true);
+        harness.Gate.Login = FakeGate.Outcome<LoginResponse>(GateOutcome.InvalidResponse, 500, "internal_error", "内部错误。");
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+        await shell.StartGameAsync();
+        Assert.Equal(GenericFailure, shell.LaunchError);
+
+        harness.Gate.Status = FakeGate.Outcome<GameServerStatus>(GateOutcome.TokenRejected, 401);
+        harness.Clock.FireAll();
+        await ShellHarness.WaitUntilAsync(() => shell.Server == ServerState.TokenRejected);
+
+        Assert.Null(shell.LaunchError);
+        Assert.Equal(TokenPrompt, shell.ServerMessage);
+
+        harness.Gate.Status = FakeGate.Ok(ShellHarness.Status());
+        harness.Clock.FireAll();
+        await ShellHarness.WaitUntilAsync(() => shell.Server == ServerState.Ready);
+
+        Assert.Null(shell.LaunchError);
+        Assert.True(shell.CanStart);
+    }
+
+    /// <summary>变更挑战 CH-2(a)：登录在途时服务器变为非就绪，随后到来的启动错误不显示，恢复就绪后也不显示。</summary>
+    [Fact]
+    public async Task A_launch_error_that_arrives_after_the_server_stopped_being_ready_is_never_shown()
+    {
+        var harness = new ShellHarness();
+        harness.Preferences.Loaded = new LauncherPreferences("player", "secret", true);
+        harness.Gate.Login = FakeGate.Outcome<LoginResponse>(GateOutcome.InvalidResponse, 500, "internal_error", "内部错误。");
+        harness.Gate.LoginGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+
+        var starting = shell.StartGameAsync();
+        harness.Gate.Status = FakeGate.Outcome<GameServerStatus>(GateOutcome.NotReady, 503);
+        harness.Clock.FireAll();
+        await ShellHarness.WaitUntilAsync(() => shell.Server == ServerState.NotReady);
+        harness.Gate.LoginGate.SetResult();
+        await starting;
+
+        Assert.Equal(GameRunState.Idle, shell.Run);
+        Assert.Null(shell.LaunchError);
+
+        harness.Gate.Status = FakeGate.Ok(ShellHarness.Status());
+        harness.Clock.FireAll();
+        await ShellHarness.WaitUntilAsync(() => shell.Server == ServerState.Ready);
+
+        Assert.Null(shell.LaunchError);
     }
 
     // ---- 账号流程（RQ-007） ----
@@ -786,6 +901,12 @@ public sealed class StandaloneShellTests
             GateOutcome.NotReady => FakeGate.Outcome<T>(outcome, 503, "service_unavailable", "服务端未就绪。"),
             _ => throw new ArgumentOutOfRangeException(nameof(outcome)),
         };
+
+    /// <summary>带 <paramref name="acceptedToken"/> 的配置得到就绪，其余配置得到 token 错误。</summary>
+    private static Func<StandaloneConfiguration, GateResult<GameServerStatus>> TokenDecides(string acceptedToken) =>
+        configuration => string.Equals(configuration.Token, acceptedToken, StringComparison.Ordinal)
+            ? FakeGate.Ok(ShellHarness.Status())
+            : FakeGate.Outcome<GameServerStatus>(GateOutcome.TokenRejected, 401);
 
     private static GateResult<GameServerStatus> StatusOf(string outcome) => outcome switch
     {

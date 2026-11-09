@@ -86,10 +86,11 @@ public sealed class StandaloneShell : IDisposable
     private volatile ServerInfo? serverInfo;
     private ITimer? refreshTimer;
     private string password = string.Empty;
+    private string? launchError;
     private bool accountErrorFromServer;
     private int accountOperation;
-    private int serverCheck;
-    private int refreshing;
+    private int checking;
+    private int retryPending;
     private int initialized;
     private int disposed;
 
@@ -159,8 +160,15 @@ public sealed class StandaloneShell : IDisposable
 
     public GameRunState Run { get; private set; } = GameRunState.Idle;
 
-    /// <summary>开始游戏失败的提示：共享库的启动错误，或响应无效时的通用文案。</summary>
-    public string? LaunchError { get; private set; }
+    /// <summary>
+    /// 开始游戏失败的提示：共享库的启动错误，或响应无效时的通用文案。
+    /// 只在服务器就绪时有值：服务器不就绪时进度区让给服务器状态与"重试"；服务器状态一变就丢掉，恢复后不再显示过时的启动错误。
+    /// </summary>
+    public string? LaunchError
+    {
+        get => this.Server == ServerState.Ready ? this.launchError : null;
+        private set => this.launchError = value;
+    }
 
     public bool CanSignIn => !this.IsAccountBusy;
 
@@ -185,10 +193,13 @@ public sealed class StandaloneShell : IDisposable
         }
 
         this.SetServer(ServerState.Checking, null);
-        if (this.ReadConfiguration())
+        await this.RunChecksAsync(async () =>
         {
-            await this.CheckStatusAsync();
-        }
+            if (this.ReadConfiguration())
+            {
+                await this.CheckStatusAsync();
+            }
+        });
 
         var saved = await this.preferences.LoadAsync(cancellationToken);
         if (saved.Remember && !string.IsNullOrEmpty(saved.LoginId) && !this.IsSignedIn)
@@ -214,8 +225,15 @@ public sealed class StandaloneShell : IDisposable
         }
     }
 
-    /// <summary>"重试"：胶囊先回到"正在连接"，重新读配置，再检查服务器状态。</summary>
-    public Task RetryAsync(CancellationToken cancellationToken = default) => this.RefreshAsync(manual: true);
+    /// <summary>
+    /// "重试"：胶囊先回到"正在连接"，重新读配置，再检查服务器状态。
+    /// 已有检查在途（初始检查或自动刷新）时只记下待重试，在途检查结束后立即补查一次；多次点击合并为一次。
+    /// </summary>
+    public Task RetryAsync(CancellationToken cancellationToken = default)
+    {
+        Volatile.Write(ref this.retryPending, 1);
+        return this.RunChecksAsync(first: null);
+    }
 
     /// <summary>只在本地记下账号和密码，不发请求。</summary>
     public void SignIn(string loginId, string enteredPassword, bool remember)
@@ -471,16 +489,46 @@ public sealed class StandaloneShell : IDisposable
         }
     }
 
-    private void OnRefreshTimer() => _ = this.RefreshAsync(manual: false);
+    /// <summary>自动刷新：已有检查在途时跳过这一次。</summary>
+    private void OnRefreshTimer() => _ = this.RunChecksAsync(() => this.RefreshAsync(manual: false));
 
-    /// <summary>重新读配置并检查状态；上一次还没结束时不重入。手动重试时胶囊先回到"正在连接"，自动刷新不闪烁。</summary>
+    /// <summary>
+    /// 服务器检查（初始检查、自动刷新、重试）一次只跑一个。拿到执行权的调用者先跑 <paramref name="first"/>，
+    /// 再把期间记下的待重试逐个补完才交出执行权；交出后若又有新的待重试（与交出交错），重新争取执行权。
+    /// 没拿到执行权时直接返回：自动刷新就此跳过，重试由持有者补查。
+    /// </summary>
+    private async Task RunChecksAsync(Func<Task>? first)
+    {
+        while (Volatile.Read(ref this.disposed) == 0 && Interlocked.CompareExchange(ref this.checking, 1, 0) == 0)
+        {
+            try
+            {
+                if (first is { } run)
+                {
+                    first = null;
+                    await run();
+                }
+
+                while (Volatile.Read(ref this.disposed) == 0 && Interlocked.Exchange(ref this.retryPending, 0) != 0)
+                {
+                    await this.RefreshAsync(manual: true);
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref this.checking, 0);
+            }
+
+            if (Volatile.Read(ref this.retryPending) == 0)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>重新读配置并检查状态。手动重试时胶囊先回到"正在连接"，自动刷新不闪烁。只在 <see cref="RunChecksAsync"/> 中调用。</summary>
     private async Task RefreshAsync(bool manual)
     {
-        if (Volatile.Read(ref this.disposed) != 0 || Interlocked.CompareExchange(ref this.refreshing, 1, 0) != 0)
-        {
-            return;
-        }
-
         try
         {
             if (manual)
@@ -501,10 +549,6 @@ public sealed class StandaloneShell : IDisposable
         catch (OperationCanceledException)
         {
             // Shell 正在释放。
-        }
-        finally
-        {
-            Volatile.Write(ref this.refreshing, 0);
         }
     }
 
@@ -527,13 +571,9 @@ public sealed class StandaloneShell : IDisposable
         return true;
     }
 
+    /// <summary>只在 <see cref="RunChecksAsync"/> 持有执行权时调用，不会并发。</summary>
     private async Task CheckStatusAsync()
     {
-        if (Interlocked.CompareExchange(ref this.serverCheck, 1, 0) != 0)
-        {
-            return;
-        }
-
         try
         {
             this.ApplyStatus(await this.gate.GetStatusAsync(this.Lifetime));
@@ -545,10 +585,6 @@ public sealed class StandaloneShell : IDisposable
         {
             this.log.Write("status_check_failed");
             this.SetUnavailable(ServerState.Unreachable, GateClientMessages.NetworkError);
-        }
-        finally
-        {
-            Volatile.Write(ref this.serverCheck, 0);
         }
     }
 
@@ -640,6 +676,12 @@ public sealed class StandaloneShell : IDisposable
 
     private void SetServer(ServerState state, string? message)
     {
+        if (state != this.Server)
+        {
+            // 启动错误只属于出错时的那段就绪期：服务器状态一变就丢掉。
+            this.launchError = null;
+        }
+
         this.Server = state;
         this.ServerMessage = message;
         if (state == ServerState.Ready && this.accountErrorFromServer)

@@ -139,6 +139,12 @@ internal sealed class FakeGate : IGateConnection
 
     public GateResult<GameServerStatus> Status { get; set; } = Ok(ShellHarness.Status());
 
+    /// <summary>
+    /// 设置后，status 按发起请求那一刻的配置回答（取代 <see cref="Status"/>），
+    /// 与真实连接一样：在途请求用的是发起时的客户端，之后改配置不影响它。
+    /// </summary>
+    public Func<StandaloneConfiguration, GateResult<GameServerStatus>>? StatusFor { get; set; }
+
     /// <summary>设置后，status 等它完成才回答。</summary>
     public TaskCompletionSource? StatusGate { get; set; }
 
@@ -183,13 +189,15 @@ internal sealed class FakeGate : IGateConnection
     public async Task<GateResult<GameServerStatus>> GetStatusAsync(CancellationToken cancellationToken)
     {
         this.EnsureConfigured();
+        var configuration = this.Configured[^1];
+        var answer = this.StatusFor;
         Interlocked.Increment(ref this.statusCalls);
         if (this.StatusGate is { } waiting)
         {
             await waiting.Task;
         }
 
-        return this.Status;
+        return answer is null ? this.Status : answer(configuration);
     }
 
     public Task<GateResult<RegisterResponse>> RegisterAsync(string login, CredentialsRequest request, CancellationToken cancellationToken)
