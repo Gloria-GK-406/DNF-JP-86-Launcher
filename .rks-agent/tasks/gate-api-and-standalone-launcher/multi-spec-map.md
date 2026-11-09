@@ -32,7 +32,7 @@ workspace:
 ## Overall Direction
 
 - 顺序：spec-001 服务端 gate API → spec-002 启动器仓约定同步 → spec-003 共享启动库与单机启动器。
-- 共享约定以 spec-001 落定的 gate 接口为准（路径、`Authorization: Bearer`、两种 401 的 `code`、状态字段）。启动器仓的 `Document/GameServer-Interface.md` 在 spec-002 中同步更新。
+- 共享约定以 spec-001 落定的 gate 接口为准（路径、`Authorization: Bearer`、两种 401 的 `code`、token 失败过多时的 429 `too_many_requests`、未配置 token 时的 404、状态字段）。启动器仓的 `Document/GameServer-Interface.md` 在 spec-002 中同步更新。
 - 单机启动器只依赖 `Dfo.Launcher.Contracts` 和共享启动库。状态接口和登录接口直接用 Contracts 中的服务端模型，即 `GameServerStatus` 与登录请求、响应。
 
 ## Controller Progress
