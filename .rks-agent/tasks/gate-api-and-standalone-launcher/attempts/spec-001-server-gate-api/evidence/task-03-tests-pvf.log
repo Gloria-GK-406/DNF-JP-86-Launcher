@@ -1,0 +1,23 @@
+# TASK-03 带 PVF 一轮（服务端 worktree E:\Project\DNF\DNF-JP-86-Server-gate，分支 feature/304-gate-api，基线 07f42443f，未提交改动）
+# 2026-11-09；PVF_ARCHIVE_PATH=E:/Project/DNF/DNFClient-A21-protocol/Script.pvf（只读，仅经该变量传给 dotnet test）
+
+## dotnet test Server/tests/Dfo.Server.Host.Tests --no-build
+  已跳过 Dfo.Server.Host.Tests.HostShutdownOrderTests.Sigterm_with_an_open_game_connection_stops_the_executor_after_its_teardown_and_exits_cleanly（非 Windows 才运行）
+  失败 Dfo.Server.Host.Tests.GmGameplayRouteTests.Startup_writes_and_the_gm_bootstrap_run_as_startup_jobs
+   ContentWarmupTests.AssertWarmedAsync：Expected [..., "daily-activities", "despair-tower", ...]，Actual [..., "daily-activities", "dark-elf-ruins", "despair-tower", ...]
+失败!  - 失败:     1，通过:   239，已跳过:     1，总计:   241 - Dfo.Server.Host.Tests.dll (net10.0)
+基线对照：在 07f42443f 的临时 detached worktree（用后已 git worktree remove）用同一 PVF 运行该用例，同样失败，Expected/Actual 相同 → 既有失败，与本单元无关（内容预热目录多出 dark-elf-ruins）。
+
+## PVF 用例（同上 Host.Tests，--filter "FullyQualifiedName~GateHttpHostTests"）
+  已通过 GateHttpHostTests.Status_reports_the_real_archive_digest_that_server_info_reports（真实 PVF 下 status 与 server-info 的 pvfSha256 一致）
+  已通过 其余 5 个 GateHttpHostTests（含 N-2 startedAt 用例）
+已通过! - 失败: 0，通过: 6
+
+## dotnet test Server/tests/Dfo.Server.Networking.Tests --no-build
+失败!  - 失败:    14，通过:   200，已跳过:     0，总计:   214 - Dfo.Server.Networking.Tests.dll (net10.0)
+失败的 14 个都是 Characterization 转录比对（SelectCharacterSuccess 1、SelectCharacterCompensation 4、PartyTowerRun 4、PartyTower 1、Party 4），
+消息形如 "a-select-character.player: transcript differs at significant line 99 (expected 215 lines, observed 219)"。
+CharacterizationHost 改用 gate status 轮询到 200 后照常启动：Host 就绪、经 gate 注册与登录成功，失败点在之后的游戏协议转录第 99 行。
+基线对照：同一 detached worktree（07f42443f，仍是 bootstrap 探针与 v1 路径）用同一 PVF 运行，失败 14、通过 200，14 条错误消息逐行排序后与本轮 diff 完全相同 → 既有失败，与本单元无关。
+
+原始输出：C:\Users\Gloria\AppData\Local\Temp\claude\093ab855fc578072\c781df52-7aaf-41e4-88dd-ad5e56281e0c\scratchpad\t03\（host-tests-pvf.log、host-gate-pvf.log、host-pvf-baseline-startup.log、net-tests-pvf.log、net-tests-pvf-baseline.log）
