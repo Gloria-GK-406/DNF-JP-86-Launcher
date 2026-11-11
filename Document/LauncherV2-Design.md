@@ -5,6 +5,7 @@
 > 关联：服务端仓库 issue [#291](https://github.com/Gloria-GK-406/DNF-JP-86-Server/issues/291)（CDN 热更新占位）。
 > 界面原型：[prototype/launcher-v2.html](prototype/launcher-v2.html)（单文件，浏览器直接打开，顶部可切换各状态）。
 > 运营后台原型：[prototype/gateway-admin.html](prototype/gateway-admin.html)（同上，顶部可切换运营场景，见第 4.6 节）。
+> 内容分发方向（COS + 网关签发，2026-11-10 讨论，未实现）：[LauncherV2-COS-Distribution.md](LauncherV2-COS-Distribution.md)。
 
 ## 1. 目标
 
@@ -545,7 +546,12 @@ dotnet run --project Tool/Dfo.ReleaseTool -- content \
 
 仍待决定（2026-11-09 按实现现状更新）：
 
-1. **CDN 选型**：Cloudflare R2（无流量费，海外快，国内一般）还是阿里云 OSS + CDN（国内快，按流量计费）？取决于玩家主要在哪。未定；目前只有本地 mock CDN，发布工具只写本地目录，上传由运营自行完成。
+1. **CDN 选型**：2026-11-10 讨论后的方向：腾讯云轻量对象存储（Lighthouse 版，兼容 COS）私有桶，不用 CDN。
+   - 网关按额度签发短时效、带限速的下载链接；IP 绑定是可选开关。
+   - 网关之外靠禁用网关子账号密钥来熔断。
+   - 上传和删除由本机发布工具完成。
+
+   同日已在实际存储桶上完成能力探测。详见 [LauncherV2-COS-Distribution.md](LauncherV2-COS-Distribution.md)，尚未实现。目前仍只有本地 mock CDN，发布工具只写本地目录。
 2. **保存密码**：改 DPAPI 加密保存，还是只记住账号？未定；现状仍是勾选"记住账号和密码"时明文写入 `Launcher.preferences.json`，文件已移到游戏目录，并属于启动器保留区（第 14 节），版本文件不能覆盖或删除它。
 3. **服务端状态接口**：路径、字段与 token 认证已写成 `Document/GameServer-Interface.md`（含服务端仓需要的改动）。服务端仓已开 issue Gloria-GK-406/DNF-JP-86-Server#304（含实现方案与实现后的接口分布），实现未开始。
 

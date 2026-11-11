@@ -7,3 +7,7 @@
 # Scoped to protocol/ deliberately. It is the only tree with machine-generated content, and
 # a repository-wide rule would churn files that no tool rewrites.
 protocol/** text eol=lf
+
+# release-web 启动脚本：macOS 脚本必须是 LF（bash 不认 CR），cmd 用 CRLF。
+Tool/release-web/*.command text eol=lf
+Tool/release-web/*.cmd text eol=crlf

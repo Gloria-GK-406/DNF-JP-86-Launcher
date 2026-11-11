@@ -1,0 +1,13 @@
+{
+  "name": "dfo-release-web",
+  "private": true,
+  "description": "游戏内容发布工具：上传客户端到腾讯云 COS 并生成签名版本文件",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

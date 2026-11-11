@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏内容发布</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>游戏内容发布</h1>
+  <div id="conn-info" class="header-actions" hidden>
+    <span id="conn-label" class="muted"></span>
+    <button type="button" id="btn-settings" class="link">设置</button>
+    <button type="button" id="btn-disconnect" class="link">断开</button>
+  </div>
+</header>
+
+<main>
+  <section id="view-connect" hidden>
+    <form id="form-connect" class="card narrow" autocomplete="off">
+      <h2>连接存储桶</h2>
+      <div id="saved-box" hidden>
+        <button type="button" id="btn-use-saved" class="primary wide">用已保存的密钥连接</button>
+        <button type="button" id="btn-forget" class="link">清除已保存的密钥</button>
+        <hr>
+      </div>
+      <label>SecretId<input name="secretId" spellcheck="false"></label>
+      <label>SecretKey<input name="secretKey" type="password" spellcheck="false"></label>
+      <label>存储桶<input name="bucket" placeholder="name-1250000000" spellcheck="false" required></label>
+      <label>地域<input name="region" placeholder="ap-beijing" spellcheck="false" required></label>
+      <label class="check"><input type="checkbox" name="remember">记住密钥</label>
+      <button type="submit" class="primary wide">连接</button>
+      <p class="error" id="connect-error" hidden></p>
+    </form>
+  </section>
+
+  <section id="view-main" hidden>
+    <div class="card" id="job" hidden>
+      <div class="row-between">
+        <h2 id="job-title"></h2>
+        <div>
+          <button type="button" id="btn-cancel">取消上传</button>
+          <button type="button" id="btn-job-close" class="link" title="关闭">关闭</button>
+        </div>
+      </div>
+      <progress id="job-bar" max="1" value="0"></progress>
+      <dl class="stats">
+        <div><dt>文件</dt><dd id="job-files"></dd></div>
+        <div><dt>已读取</dt><dd id="job-read"></dd></div>
+        <div><dt>已上传</dt><dd id="job-sent"></dd></div>
+        <div><dt>对象</dt><dd id="job-objects"></dd></div>
+        <div><dt>用时</dt><dd id="job-time"></dd></div>
+      </dl>
+      <ul id="job-current" class="mono small plain"></ul>
+      <p class="error" id="job-error" hidden></p>
+      <ul id="job-log" class="small plain muted"></ul>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <h2>版本</h2>
+        <div class="toolbar">
+          <button type="button" id="btn-refresh">刷新</button>
+          <button type="button" id="btn-add" class="primary">添加新版本</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>版本</th><th>状态</th><th class="num">对象</th><th class="num">大小</th><th></th></tr></thead>
+        <tbody id="versions"></tbody>
+      </table>
+      <p class="muted empty" id="versions-empty" hidden>还没有版本</p>
+      <p class="error" id="versions-error" hidden></p>
+    </div>
+  </section>
+</main>
+
+<dialog id="wizard">
+  <form method="dialog" id="wizard-form" autocomplete="off">
+    <ol class="steps">
+      <li data-step="1">客户端目录</li>
+      <li data-step="2">版本号</li>
+      <li data-step="3">签名私钥</li>
+    </ol>
+
+    <section data-step="1">
+      <button type="button" class="picker" id="btn-pick-folder">选择文件夹…</button>
+      <input name="source" class="mono" placeholder="或粘贴目录路径" spellcheck="false">
+      <p class="summary" id="source-summary" hidden></p>
+      <p class="error" id="source-error" hidden></p>
+    </section>
+
+    <section data-step="2" hidden>
+      <label>版本号<input name="version" class="mono big" spellcheck="false"></label>
+      <p class="muted" id="version-latest"></p>
+      <p class="summary" id="version-note" hidden></p>
+      <p class="error" id="version-error" hidden></p>
+    </section>
+
+    <section data-step="3" hidden>
+      <button type="button" class="picker" id="btn-pick-key">选择私钥文件…</button>
+      <input name="keyPath" class="mono" placeholder="或粘贴私钥文件路径" spellcheck="false">
+      <p class="summary mono" id="key-summary" hidden></p>
+      <p class="error" id="key-error" hidden></p>
+      <dl class="review" id="review"></dl>
+    </section>
+
+    <p class="error" id="wizard-error" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" id="btn-wizard-cancel">取消</button>
+      <span class="spacer"></span>
+      <button type="button" id="btn-back">上一步</button>
+      <button type="button" id="btn-next" class="primary">下一步</button>
+      <button type="button" id="btn-upload" class="primary" hidden>上传</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings">
+  <form method="dialog" id="settings-form" autocomplete="off">
+    <h2>设置</h2>
+    <label>网关地址（删除版本前核对）<input name="gatewayUrl" placeholder="https://gate.example.com/" spellcheck="false"></label>
+    <div class="dialog-actions">
+      <span class="spacer"></span>
+      <button type="button" id="btn-settings-cancel">取消</button>
+      <button type="submit" class="primary">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
