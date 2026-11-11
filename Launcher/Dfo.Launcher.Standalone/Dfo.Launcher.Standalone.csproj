@@ -5,10 +5,12 @@
     <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>..\Assets\dnf.ico</ApplicationIcon>
     <AssemblyName>DfoLauncherLocal</AssemblyName>
     <RootNamespace>Dfo.Launcher.Standalone</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="..\Assets\dnf.ico" Link="Assets\dnf.ico" />
     <InternalsVisibleTo Include="Dfo.Launcher.Standalone.Tests" />
   </ItemGroup>
   <ItemGroup>

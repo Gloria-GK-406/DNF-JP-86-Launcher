@@ -26,7 +26,7 @@ button:disabled { cursor: not-allowed; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
 
 .win { position: relative; width: 1280px; height: 720px; overflow: hidden;
-  background: #0a1322 url("../images/launcher-hero.png") center 30% / cover no-repeat; }
+  background: #0a1322 url("../images/launcher-hero.jpg") center 30% / cover no-repeat; }
 .win::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(180deg, rgba(6,12,24,.75) 0, rgba(6,12,24,0) 90px),
               linear-gradient(0deg, rgba(6,12,24,.96) 0, rgba(6,12,24,.6) 150px, rgba(6,12,24,0) 330px),
