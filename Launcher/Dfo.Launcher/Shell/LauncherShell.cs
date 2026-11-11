@@ -56,6 +56,19 @@ public enum PrimaryActionKind
     None,
 }
 
+/// <summary>启动器主动弹出的内容提示（每次运行中，同一个提示被关掉或接受后不再弹出）。</summary>
+public enum ContentPromptKind
+{
+    /// <summary>没有可用的版本信息：是否重建。</summary>
+    Rebuild,
+
+    /// <summary>当前目录不是游戏客户端。</summary>
+    NotGameDirectory,
+
+    /// <summary>修复要下载的量超过阈值：是否继续。</summary>
+    LargeRepair,
+}
+
 /// <summary>The big button in the action bar: its label, whether it can be pressed and why not.</summary>
 public sealed record PrimaryAction(PrimaryActionKind Kind, string Text, bool Enabled, bool Accent, string? Hint = null);
 
@@ -111,6 +124,9 @@ public sealed class LauncherShell : IDisposable
     private readonly CancellationTokenSource lifetime = new();
 
     private volatile ContentStatus content;
+
+    /// <summary>本次运行中已接受或关掉的内容提示（只在界面线程读写）。</summary>
+    private readonly HashSet<ContentPromptKind> answeredPrompts = [];
     private volatile LauncherSelfUpdateSnapshot selfUpdate;
     private volatile ServerInfo? serverInfo;
     private ITimer? refreshTimer;
@@ -228,8 +244,63 @@ public sealed class LauncherShell : IDisposable
 
     public bool CanSwitchAccount => this.IsSignedIn && this.Run == GameRunState.Idle;
 
-    /// <summary>"检查并修复"：内容空闲、自更新不阻塞、游戏没在运行。维护中也可以。</summary>
-    public bool CanRepair => !this.content.IsBusy && !this.SelfUpdateBlocks && this.Run == GameRunState.Idle;
+    /// <summary>"检查并修复"：内容空闲、自更新不阻塞、游戏没在运行、目录是游戏客户端。维护中也可以。</summary>
+    public bool CanRepair => !this.content.IsBusy && !this.SelfUpdateBlocks && this.Run == GameRunState.Idle
+        && this.content.State != ContentUpdaterState.NotGameDirectory;
+
+    /// <summary>
+    /// 当前要弹出的内容提示；没有时为 null。自更新阻塞时不弹（横幅优先）。
+    /// 同一种提示在一次运行中只弹一次：接受或关掉后，状态再回到同样的情况也不再打扰，主按钮与进度区仍会提示。
+    /// 大下载量的确认例外：玩家每次主动发起修复都会重新询问。
+    /// </summary>
+    public ContentPromptKind? Prompt
+    {
+        get
+        {
+            if (this.SelfUpdateBlocks)
+            {
+                return null;
+            }
+
+            ContentPromptKind? kind = this.content switch
+            {
+                { State: ContentUpdaterState.NeedsRepair } => ContentPromptKind.Rebuild,
+                { State: ContentUpdaterState.NotGameDirectory } => ContentPromptKind.NotGameDirectory,
+                { State: ContentUpdaterState.UpdateAvailable, RequiresConfirmation: true } => ContentPromptKind.LargeRepair,
+                _ => null,
+            };
+            return kind is { } value && !this.answeredPrompts.Contains(value) ? kind : null;
+        }
+    }
+
+    /// <summary>提示上的主按钮：重建 → 开始重建；大下载量 → 继续下载；不是游戏目录 → 只关闭。</summary>
+    public Task AcceptPromptAsync()
+    {
+        var prompt = this.Prompt;
+        if (prompt is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        this.answeredPrompts.Add(prompt.Value);
+        this.NotifyChanged();
+        return prompt switch
+        {
+            ContentPromptKind.Rebuild => this.RepairAsync(),
+            ContentPromptKind.LargeRepair => this.UpdateContentAsync(),
+            _ => Task.CompletedTask,
+        };
+    }
+
+    /// <summary>提示上的"稍后 / 取消 / 知道了"。</summary>
+    public void DismissPrompt()
+    {
+        if (this.Prompt is { } prompt)
+        {
+            this.answeredPrompts.Add(prompt);
+            this.NotifyChanged();
+        }
+    }
 
     public PrimaryAction Primary => this.ComputePrimary();
 
@@ -543,8 +614,18 @@ public sealed class LauncherShell : IDisposable
         }
     }
 
-    /// <summary>齿轮菜单、设置页与主按钮的"检查并修复"。</summary>
-    public Task RepairAsync() => this.CanRepair ? this.RunContentAsync(ContentOperation.Repair) : Task.CompletedTask;
+    /// <summary>齿轮菜单、设置页与主按钮的"检查并修复"（没有版本信息时主按钮是"重建版本信息"）。</summary>
+    public Task RepairAsync()
+    {
+        if (!this.CanRepair)
+        {
+            return Task.CompletedTask;
+        }
+
+        // 玩家主动发起的修复：扫描后下载量大时要重新询问。
+        this.answeredPrompts.Remove(ContentPromptKind.LargeRepair);
+        return this.RunContentAsync(ContentOperation.Repair);
+    }
 
     /// <summary>进度区内容错误旁的"重试"：可直接重试的失败继续更新，其余重新检查。</summary>
     public Task RetryContentAsync()
@@ -1023,6 +1104,8 @@ public sealed class LauncherShell : IDisposable
             case ContentUpdaterState.Checking:
             case ContentUpdaterState.Scanning:
                 return new(PrimaryActionKind.None, "检查中…", false, false);
+            case ContentUpdaterState.UpdateAvailable when current.RequiresConfirmation:
+                return new(PrimaryActionKind.Update, "下载并修复", !blocked && idle, true);
             case ContentUpdaterState.UpdateAvailable:
                 return new(PrimaryActionKind.Update, "更新", !blocked && idle, true);
             case ContentUpdaterState.Downloading:
@@ -1032,7 +1115,9 @@ public sealed class LauncherShell : IDisposable
             case ContentUpdaterState.Applying:
                 return new(PrimaryActionKind.None, "安装中…", false, false);
             case ContentUpdaterState.NeedsRepair:
-                return new(PrimaryActionKind.Repair, "检查并修复", !blocked && idle, true);
+                return new(PrimaryActionKind.Repair, "重建版本信息", !blocked && idle, true);
+            case ContentUpdaterState.NotGameDirectory:
+                return new(PrimaryActionKind.None, "无法开始游戏", false, false);
         }
 
         if (this.Run == GameRunState.Starting)

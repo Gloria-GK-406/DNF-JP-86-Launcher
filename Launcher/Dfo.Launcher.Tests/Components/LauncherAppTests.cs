@@ -304,16 +304,47 @@ public sealed class LauncherAppTests : IDisposable
     [Fact]
     public void Needs_repair_shows_one_line_and_the_repair_button()
     {
-        this.harness.Content.CheckResult = new(ContentUpdaterState.NeedsRepair, Message: "没有本地版本记录，请执行检查并修复。");
+        this.harness.Content.CheckResult = new(ContentUpdaterState.NeedsRepair, Message: "没有找到版本信息", RepairReason: RepairReason.MissingInstalled);
         var app = this.Render();
 
-        app.WaitForAssertion(() => Assert.Equal("检查并修复", app.Find(".primary").TextContent));
-        Assert.Equal("没有本地版本记录，请执行检查并修复。", app.Find(".pl b").TextContent);
+        app.WaitForAssertion(() => Assert.Equal("重建版本信息", app.Find(".primary").TextContent));
+        Assert.Equal("没有找到版本信息", app.Find(".pl b").TextContent);
         Assert.Empty(app.FindAll(".sub span"));
 
         Click(app, ".primary");
 
         app.WaitForAssertion(() => Assert.Equal(["check", "repair"], this.harness.Content.Calls));
+    }
+
+    [Fact]
+    public void Missing_version_info_shows_the_rebuild_prompt_and_later_closes_it()
+    {
+        this.harness.Content.CheckResult = new(ContentUpdaterState.NeedsRepair, TargetVersion: "0.2.13", Message: "没有找到版本信息", RepairReason: RepairReason.MissingInstalled);
+        var app = this.Render();
+
+        app.WaitForAssertion(() => Assert.Equal("没有找到版本信息", app.Find(".prompt h2").TextContent));
+        Assert.Contains("0.2.13", app.Find(".prompt p").TextContent);
+
+        ClickText(app, ".prompt button", "稍后");
+
+        app.WaitForAssertion(() => Assert.Empty(app.FindAll(".prompt")));
+        Assert.Equal(["check"], this.harness.Content.Calls);
+    }
+
+    [Fact]
+    public void Rebuild_prompt_starts_the_rebuild_and_a_large_result_asks_to_continue()
+    {
+        this.harness.Content.CheckResult = new(ContentUpdaterState.NeedsRepair, TargetVersion: "0.2.13", Message: "没有找到版本信息", RepairReason: RepairReason.MissingInstalled);
+        this.harness.Content.RepairResult = new(ContentUpdaterState.UpdateAvailable, null, "0.2.13", 3L << 30, 500, RequiresConfirmation: true);
+        var app = this.Render();
+        app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll(".prompt")));
+
+        ClickText(app, ".prompt button", "重建版本信息");
+
+        app.WaitForAssertion(() => Assert.Equal("需要下载 3072.0 MB", app.Find(".prompt h2").TextContent));
+        ClickText(app, ".prompt button", "继续下载");
+
+        app.WaitForAssertion(() => Assert.Equal(["check", "repair", "update"], this.harness.Content.Calls));
     }
 
     [Fact]

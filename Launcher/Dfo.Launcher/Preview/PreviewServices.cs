@@ -19,12 +19,13 @@ namespace Dfo.Launcher.Preview;
 /// <c>--preview[=scenario]</c>: runs the real UI against in-memory fakes and sample content, so the
 /// layout can be reviewed without a server. Nothing is read from or written to disk, and no game starts.
 /// Scenarios: <c>ready</c> (default), <c>update</c>, <c>downloading</c>, <c>offline</c>, <c>banner</c>,
-/// <c>maintenance</c>, <c>pvf</c>, <c>repair</c>.
+/// <c>maintenance</c>, <c>pvf</c>, <c>repair</c>（没有版本信息，重建）, <c>largerepair</c>（重建后下载量大，需要确认）,
+/// <c>notgame</c>（不是游戏目录）.
 /// </summary>
 public sealed record PreviewOptions(string Scenario)
 {
     public static IReadOnlyList<string> Scenarios { get; } =
-        ["ready", "update", "downloading", "offline", "banner", "maintenance", "pvf", "repair"];
+        ["ready", "update", "downloading", "offline", "banner", "maintenance", "pvf", "repair", "largerepair", "notgame"];
 
     private const string Prefix = "--preview";
 
@@ -247,7 +248,14 @@ public static class PreviewServices
                         _ = this.UpdateAsync(CancellationToken.None, alreadyBusy: true);
                         return this.Current;
                     case "repair":
-                        return this.Publish(new ContentStatus(ContentUpdaterState.NeedsRepair, Message: "没有本地版本记录，请执行检查并修复。"));
+                    case "largerepair":
+                        return this.Publish(new ContentStatus(
+                            ContentUpdaterState.NeedsRepair,
+                            TargetVersion: Target,
+                            Message: ContentUpdateChecker.RepairMessage(RepairReason.MissingInstalled),
+                            RepairReason: RepairReason.MissingInstalled));
+                    case "notgame":
+                        return this.Publish(new ContentStatus(ContentUpdaterState.NotGameDirectory, Message: ContentUpdateChecker.NotGameDirectoryMessage));
                     default:
                         return this.Publish(new ContentStatus(ContentUpdaterState.UpToDate, Target, Target));
                 }
@@ -286,6 +294,13 @@ public static class PreviewServices
             {
                 this.End();
                 throw;
+            }
+
+            if (scenario == "largerepair")
+            {
+                this.downloaded = 0;
+                this.End();
+                return this.Publish(Available() with { InstalledVersion = null, RequiresConfirmation = true });
             }
 
             this.downloaded = TotalBytes - 24_000_000;

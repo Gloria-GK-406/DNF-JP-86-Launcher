@@ -154,6 +154,8 @@ public sealed class ContentUpdateCheckerTests : IDisposable
         var result = await this.CheckAsync(v1);
 
         Assert.Equal(ContentCheckStatus.NeedsRepair, result.Status);
+        Assert.Equal(RepairReason.MissingInstalled, result.RepairReason);
+        Assert.Equal("没有找到版本信息", result.Message);
         Assert.False(result.AllowsGameStart);
         Assert.Equal(v1, result.Target!.Json);
         Assert.Null(result.Installed);
@@ -169,6 +171,34 @@ public sealed class ContentUpdateCheckerTests : IDisposable
         var result = await this.CheckAsync(v1);
 
         Assert.Equal(ContentCheckStatus.NeedsRepair, result.Status);
+        Assert.Equal(RepairReason.CorruptInstalled, result.RepairReason);
+    }
+
+    [Fact]
+    public async Task DirectoryWithoutGameFilesIsNotGameDirectory()
+    {
+        var v1 = this.game.Manifest("1.0", V1Files());
+        this.game.WriteFile("readme.txt", GameFixture.Bytes("not a client"));
+
+        var result = await this.CheckAsync(v1);
+
+        Assert.Equal(ContentCheckStatus.NotGameDirectory, result.Status);
+        Assert.Null(result.Target);
+        Assert.False(result.AllowsGameStart);
+    }
+
+    [Theory]
+    [InlineData("DNF.exe")]
+    [InlineData("Script.pvf")]
+    public async Task EitherGameFileMakesItAGameDirectory(string file)
+    {
+        var v1 = this.game.Manifest("1.0", V1Files());
+        this.game.WriteFile(file, GameFixture.Bytes("x"));
+
+        var result = await this.CheckAsync(v1);
+
+        Assert.Equal(ContentCheckStatus.NeedsRepair, result.Status);
+        Assert.Equal(RepairReason.MissingInstalled, result.RepairReason);
     }
 
     [Fact]

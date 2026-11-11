@@ -189,3 +189,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outli
 #blazor-error-ui .reload { color: var(--brass-hi); margin-left: 8px; }
 
 @media (prefers-reduced-motion: reduce) { .slide, .fill { transition: none; } .track.indet .fill { animation: none; left: 0; width: 100%; opacity: .4; } }
+
+/* 内容提示（重建版本信息、大下载量确认、不是游戏目录）：盖住整窗的模态层。 */
+.prompt-mask { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(4, 8, 16, .62); backdrop-filter: blur(3px); }
+.prompt { width: 440px; padding: 26px 28px 22px; border-radius: 12px; background: rgba(12, 20, 36, .96); border: 1px solid var(--line); box-shadow: 0 18px 60px rgba(0, 0, 0, .55); }
+.prompt h2 { margin: 0 0 12px; font-size: 18px; color: var(--brass-hi); }
+.prompt p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.prompt .ver { font-family: var(--f-mono); color: var(--text); }
+.prompt-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.prompt-actions .act { background: var(--brass); color: #1a1405; border: 0; border-radius: 6px; padding: 8px 16px; font-weight: 700; font-size: 13px; }
+.prompt-actions .later { background: none; border: 1px solid rgba(255, 255, 255, .14); border-radius: 6px; padding: 8px 14px; color: var(--muted); font-size: 13px; }

@@ -102,6 +102,7 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
     public async Task UpdateCannotStartFromOtherStates()
     {
         this.scenario.Publish("1.0", V1Files());
+        this.scenario.WriteGameFile("DNF.exe", [1]);
         var updater = this.scenario.CreateUpdater();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => updater.UpdateAsync(CancellationToken.None));
@@ -551,5 +552,140 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
         updater.SetRateLimit(512 * 1024);
 
         Assert.Equal(512 * 1024, updater.RateLimit);
+    }
+
+    [Fact]
+    public async Task DirectoryWithoutGameFilesIsNotGameDirectoryAndRepairDoesNotScan()
+    {
+        this.scenario.Publish("1.0", V1Files());
+        var updater = this.scenario.CreateUpdater();
+        var recorder = new StateRecorder(updater);
+
+        Assert.Equal(NotGameDirectory, (await updater.CheckAsync(CancellationToken.None)).State);
+        var final = await updater.RepairAsync(CancellationToken.None).WaitAsync(Timeout);
+
+        Assert.Equal(NotGameDirectory, final.State);
+        Assert.DoesNotContain(Scanning, recorder.States());
+        Assert.False(updater.CanStartGame);
+        Assert.DoesNotContain(this.scenario.Requests, request => request.Path.StartsWith("/objects/", StringComparison.Ordinal));
+        Assert.Null(this.scenario.InstalledJson());
+    }
+
+    [Fact]
+    public async Task LargeRebuildWaitsForConfirmationBeforeDownloading()
+    {
+        var v1 = this.scenario.Publish("1.0", V1Files());
+        this.scenario.WriteGameFile("DNF.exe", v1.Files["DNF.exe"]);
+        var updater = this.scenario.CreateUpdater(repairConfirmBytes: 10_000);
+        this.scenario.ClearRequests();
+
+        var scanned = await updater.RepairAsync(CancellationToken.None).WaitAsync(Timeout);
+
+        Assert.Equal(UpdateAvailable, scanned.State);
+        Assert.True(scanned.RequiresConfirmation);
+        Assert.True(scanned.Plan!.IsRepair);
+        Assert.True(scanned.Plan.TotalDownloadBytes > 10_000);
+        Assert.DoesNotContain(scanned.Plan.Downloads, download => download.File.Path == "DNF.exe");
+        Assert.False(updater.CanStartGame);
+        Assert.Null(this.scenario.InstalledJson());
+        Assert.DoesNotContain(this.scenario.Requests, request => request.Path.StartsWith("/objects/", StringComparison.Ordinal));
+
+        var final = await updater.UpdateAsync(CancellationToken.None).WaitAsync(Timeout);
+
+        Assert.Equal(UpToDate, final.State);
+        Assert.False(final.RequiresConfirmation);
+        this.AssertGameMatches(v1);
+    }
+
+    [Fact]
+    public async Task CancelledRebuildKeepsHashCacheAndFinishedRebuildDeletesIt()
+    {
+        var v1 = this.scenario.Publish("1.0", V1Files());
+        foreach (var (path, content) in v1.Files)
+        {
+            this.scenario.WriteGameFile(path, content);
+        }
+
+        // 直接驱动扫描：第一个文件算完就取消（编排器的扫描进度有节流，小文件来不及取消）。
+        var check = await new ContentUpdateChecker(this.scenario.Gateway.CreateClient(), this.scenario.Trust)
+            .CheckAsync(this.scenario.GameDirectory, CancellationToken.None);
+        using (var cancel = new CancellationTokenSource())
+        {
+            var progress = new CancelAfterFirstFile(cancel);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new ContentRepairPlanner().PlanAsync(
+                this.scenario.GameDirectory,
+                check.Target!,
+                installed: null,
+                pending: [],
+                RepairHashCache.Load(this.scenario.GameDirectory),
+                progress,
+                cancel.Token));
+        }
+
+        var cache = RepairHashCache.Load(this.scenario.GameDirectory);
+        Assert.InRange(cache.Count, 1, v1.Files.Count - 1);
+
+        var final = await this.scenario.CreateUpdater().RepairAsync(CancellationToken.None).WaitAsync(Timeout);
+
+        Assert.Equal(UpToDate, final.State);
+        Assert.Equal(v1.Json, this.scenario.InstalledJson());
+        Assert.False(File.Exists(RepairHashCache.GetPath(this.scenario.GameDirectory)));
+    }
+
+    [Fact]
+    public async Task RebuildTrustsCacheForUnchangedSizeAndWriteTime()
+    {
+        var v1 = this.scenario.Publish("1.0", V1Files());
+        foreach (var (path, content) in v1.Files)
+        {
+            this.scenario.WriteGameFile(path, content);
+        }
+
+        this.CacheThenTamper(v1, "ImagePacks2/a.NPK");
+        this.scenario.ClearRequests();
+
+        var final = await this.scenario.CreateUpdater().RepairAsync(CancellationToken.None).WaitAsync(Timeout);
+
+        // 大小与写入时间都没变，重建按缓存认为它一致，不下载（缓存的约定：只用来续算被打断的重建）。
+        Assert.Equal(UpToDate, final.State);
+        Assert.DoesNotContain(this.scenario.Requests, request => request.Path.StartsWith("/objects/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RepairWithInstallStateIgnoresCache()
+    {
+        var v1 = this.scenario.Publish("1.0", V1Files());
+        this.scenario.Install(v1);
+        this.CacheThenTamper(v1, "ImagePacks2/a.NPK");
+
+        var final = await this.scenario.CreateUpdater().RepairAsync(CancellationToken.None).WaitAsync(Timeout);
+
+        Assert.Equal(UpToDate, final.State);
+        this.AssertGameMatches(v1);
+    }
+
+    private sealed class CancelAfterFirstFile(CancellationTokenSource cancel) : IProgress<RepairScanProgress>
+    {
+        public void Report(RepairScanProgress value)
+        {
+            if (value.ScannedFiles > 0)
+            {
+                cancel.Cancel();
+            }
+        }
+    }
+
+    /// <summary>把文件的正确 sha256 写进哈希缓存，再换成同样大小的其他内容并恢复写入时间。</summary>
+    private void CacheThenTamper(PublishedVersion version, string path)
+    {
+        var fullPath = this.scenario.GamePath(path);
+        var info = new FileInfo(fullPath);
+        var lastWrite = info.LastWriteTimeUtc;
+        var cache = RepairHashCache.Load(this.scenario.GameDirectory);
+        cache.Set(path, info.Length, lastWrite, version.File(path).Sha256);
+        cache.Save();
+
+        File.WriteAllBytes(fullPath, ReleaseWorkspace.Random((int)info.Length));
+        File.SetLastWriteTimeUtc(fullPath, lastWrite);
     }
 }

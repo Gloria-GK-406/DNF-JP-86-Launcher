@@ -203,6 +203,7 @@ public sealed class PendingApplyTests : IDisposable
         var result = await this.CheckAsync(v1);
 
         Assert.Equal(ContentCheckStatus.NeedsRepair, result.Status);
+        Assert.Equal(RepairReason.CorruptPending, result.RepairReason);
         Assert.False(result.AllowsGameStart);
         Assert.NotNull(result.Target);
     }

@@ -150,12 +150,16 @@ internal sealed class ContentScenario : IAsyncDisposable
     public ObjectDownloader CreateDownloader(ObjectDownloaderOptions? options = null) =>
         new(this.Http, options ?? FastOptions);
 
-    public ContentUpdater CreateUpdater(IGameProcessProbe? probe = null, ObjectDownloaderOptions? options = null) =>
+    public ContentUpdater CreateUpdater(
+        IGameProcessProbe? probe = null,
+        ObjectDownloaderOptions? options = null,
+        long repairConfirmBytes = ContentUpdater.DefaultRepairConfirmBytes) =>
         new(
             this.GameDirectory,
             new ContentUpdateChecker(this.Gateway.CreateClient(), this.Trust),
             this.CreateDownloader(options),
-            new ContentApplier(probe ?? new StubProbe()));
+            new ContentApplier(probe ?? new StubProbe()),
+            repairConfirmBytes: repairConfirmBytes);
 
     /// <summary>游戏目录快照，不含 staging（下载只写 staging）。</summary>
     public SortedDictionary<string, string> GameSnapshot()

@@ -215,7 +215,7 @@ public static class InstallState
         WriteAtomic(Path.Combine(directory, FileName), manifestJson);
     }
 
-    private static void WriteAtomic(string target, string manifestJson)
+    internal static void WriteAtomic(string target, string manifestJson)
     {
         var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
         try

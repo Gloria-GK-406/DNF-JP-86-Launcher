@@ -1,0 +1,36 @@
+@inherits ShellComponent
+
+@if (Shell.Prompt is { } kind)
+{
+    var content = Shell.Content;
+    <div class="prompt-mask">
+        <div class="prompt" role="alertdialog" aria-modal="true" aria-labelledby="prompt-title">
+            @switch (kind)
+            {
+                case ContentPromptKind.Rebuild:
+                    <h2 id="prompt-title">@(content.Message ?? "没有找到版本信息")</h2>
+                    <p>将逐个校验本地文件，与最新版本 <span class="ver">@content.TargetVersion</span> 对比，只下载缺失或不一致的文件。</p>
+                    <div class="prompt-actions">
+                        <button class="later" @onclick="Shell.DismissPrompt">稍后</button>
+                        <button class="act" @onclick="() => Shell.AcceptPromptAsync()">重建版本信息</button>
+                    </div>
+                    break;
+                case ContentPromptKind.LargeRepair:
+                    <h2 id="prompt-title">需要下载 @Format.Megabytes(content.DownloadBytes)</h2>
+                    <p>@content.DownloadFiles 个文件缺失或与最新版本 <span class="ver">@content.TargetVersion</span> 不一致。缺失较多时，建议从网盘下载完整客户端。</p>
+                    <div class="prompt-actions">
+                        <button class="later" @onclick="Shell.DismissPrompt">取消</button>
+                        <button class="act" @onclick="() => Shell.AcceptPromptAsync()">继续下载</button>
+                    </div>
+                    break;
+                default:
+                    <h2 id="prompt-title">@(content.Message ?? "当前目录不是游戏客户端")</h2>
+                    <p>请把启动器放到游戏客户端目录里再运行。</p>
+                    <div class="prompt-actions">
+                        <button class="act" @onclick="Shell.DismissPrompt">知道了</button>
+                    </div>
+                    break;
+            }
+        </div>
+    </div>
+}
