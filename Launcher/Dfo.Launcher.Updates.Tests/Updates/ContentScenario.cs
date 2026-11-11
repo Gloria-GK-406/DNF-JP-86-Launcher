@@ -243,6 +243,7 @@ internal sealed class CdnHandler : DelegatingHandler
     private readonly List<CdnRequest> sent = [];
     private int inFlight;
     private int failuresLeft;
+    private int forbiddenLeft;
     private int breaksLeft;
     private long breakAfterBytes;
     private TaskCompletionSource holdReached = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -303,6 +304,9 @@ internal sealed class CdnHandler : DelegatingHandler
         }
     }
 
+    /// <summary>接下来的 <paramref name="count"/> 个请求直接回 403（模拟签名链接过期或被拒），不发给服务器。</summary>
+    public void ForbidNext(int count) => Interlocked.Exchange(ref this.forbiddenLeft, count);
+
     /// <summary>接下来的 <paramref name="count"/> 个请求直接抛 <see cref="HttpRequestException"/>。</summary>
     public void FailNext(int count) => Interlocked.Exchange(ref this.failuresLeft, count);
 
@@ -338,6 +342,12 @@ internal sealed class CdnHandler : DelegatingHandler
             if (Interlocked.Decrement(ref this.failuresLeft) >= 0)
             {
                 throw new HttpRequestException("注入的网络错误");
+            }
+
+            if (Interlocked.Decrement(ref this.forbiddenLeft) >= 0)
+            {
+                this.Done();
+                return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new ByteArrayContent([]) };
             }
 
             if (this.StripRange)

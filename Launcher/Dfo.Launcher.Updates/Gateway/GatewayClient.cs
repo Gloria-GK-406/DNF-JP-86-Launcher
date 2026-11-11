@@ -57,6 +57,9 @@ public interface IGatewayClient : IDisposable
     Task<GatewayResult<RegisterResponse>> RegisterAsync(string loginId, string password, CancellationToken cancellationToken);
 
     Task<GatewayResult<LoginResponse>> LoginAsync(string loginId, string password, CancellationToken cancellationToken);
+
+    /// <summary>为有效版本的对象申请下载链接（<see cref="GatewayRoutes.Downloads"/>）。</summary>
+    Task<GatewayResult<DownloadLinksResponse>> RequestDownloadLinksAsync(DownloadLinksRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -148,6 +151,15 @@ public sealed class GatewayClient : IGatewayClient
         this.SendAsync(
             () => CreateCredentialsRequest(GatewayRoutes.Login, loginId, password),
             ReadJsonAsync<LoginResponse>,
+            cancellationToken);
+
+    public Task<GatewayResult<DownloadLinksResponse>> RequestDownloadLinksAsync(DownloadLinksRequest request, CancellationToken cancellationToken) =>
+        this.SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Post, GatewayRoutes.Downloads)
+            {
+                Content = JsonContent.Create(request, options: ContractJson.Options),
+            },
+            ReadJsonAsync<DownloadLinksResponse>,
             cancellationToken);
 
     public void Dispose() => this.httpClient.Dispose();

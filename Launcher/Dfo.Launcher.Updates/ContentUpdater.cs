@@ -118,6 +118,7 @@ public sealed class ContentUpdater
     private long operation;
     private ContentUpdatePlan? activePlan;
     private long? lastScanReport;
+    private readonly Func<ContentUpdatePlan, IObjectLinkSource>? links;
 
     public ContentUpdater(
         string gameDirectory,
@@ -126,7 +127,8 @@ public sealed class ContentUpdater
         ContentApplier applier,
         ContentRepairPlanner? planner = null,
         TimeProvider? timeProvider = null,
-        long repairConfirmBytes = DefaultRepairConfirmBytes)
+        long repairConfirmBytes = DefaultRepairConfirmBytes,
+        Func<ContentUpdatePlan, IObjectLinkSource>? links = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(repairConfirmBytes);
         ArgumentException.ThrowIfNullOrEmpty(gameDirectory);
@@ -140,6 +142,7 @@ public sealed class ContentUpdater
         this.planner = planner ?? new ContentRepairPlanner();
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.RepairConfirmBytes = repairConfirmBytes;
+        this.links = links;
     }
 
     /// <summary>按默认组件组装：默认进程探测、默认下载配置。</summary>
@@ -153,7 +156,8 @@ public sealed class ContentUpdater
             gameDirectory,
             new ContentUpdateChecker(gateway, trust),
             new ObjectDownloader(cdn, downloaderOptions),
-            new ContentApplier(new GameProcessProbe()))
+            new ContentApplier(new GameProcessProbe()),
+            links: plan => new GatewayObjectLinks(gateway, plan.TargetVersion, plan.Downloads))
     {
     }
 
@@ -367,6 +371,7 @@ public sealed class ContentUpdater
             var download = await this.downloader.RunAsync(
                 this.gameDirectory,
                 plan.Downloads,
+                this.links?.Invoke(plan),
                 new SyncProgress<DownloadProgress>(progress => this.ReportDownload(operationId, progress)),
                 cancellationToken).ConfigureAwait(false);
             switch (download.Outcome)
@@ -381,8 +386,8 @@ public sealed class ContentUpdater
                         TargetVersion = versions.Target,
                     });
                 case DownloadOutcome.Failed:
-                    // object_missing：CDN 上的文件已变化，这份计划不能再用，必须重新检查。
-                    var retry = download.ErrorCode != DownloadErrors.ObjectMissing;
+                    // object_missing：CDN 上的文件已变化，这份计划不能再用，必须重新检查。额度用完时重试也没用。
+                    var retry = download.ErrorCode is not (DownloadErrors.ObjectMissing or DownloadErrors.QuotaExceeded);
                     return this.Publish(new ContentUpdaterSnapshot
                     {
                         State = ContentUpdaterState.Failed,

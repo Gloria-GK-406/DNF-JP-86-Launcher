@@ -566,6 +566,9 @@ dotnet run --project Tool/Dfo.ReleaseTool -- content \
 | 会话密钥 | ASP.NET Data Protection 密钥放在数据库同目录的 `keys/`，应用名固定为 `Dfo.Launcher.Gateway`，不用 DPAPI 加密 | 默认位置在运行账号的用户目录并用 DPAPI 保护，换机器或换运行账号后全部会话失效 |
 | 活动字段 | 名称 ≤40 字、简介 ≤80 字；首页轮播名额只计"勾选轮播且未结束"的活动 | 取自后台原型；第 8 节没有给上限 |
 | 已知限制：重置后台密码的命令行输出 | `reset-admin-password` 的中文提示按控制台代码页输出，在 GBK 控制台里经管道读取时显示乱码，只影响显示 | TASK-05 记录，未处理 |
+| 下载签发（2026-11-11） | 对象存储是私有桶时，启动器按对象列表向 `POST /api/launcher/v2/downloads` 申请预签名链接（一次最多 16 个，有效期 `Gateway:Cos:LinkLifetimeSeconds`，可选限速签进链接）；网关只为当前有效版本的版本文件里、且在授权 key 存储桶上的对象签名；签发前按 IP 每天、全局每月（北京时间切分）统计已签发字节数，超出返回 429。没有授权 key 时返回 `download_signing_disabled`，启动器改用直链 | 不走 CDN 时用签名链接加额度管住下行流量费 |
+| 授权 key（2026-11-11） | 版本页"游戏内容"标签的工具栏有"添加授权 key"按钮（橙点），保存后变为"查看授权 key"（绿点）。填写存储桶、地域、SecretId、SecretKey 后先点"验证"，通过后"保存"才可用，改动任何一项都要重新验证。验证拿当前有效版本测试：对象都在这个存储桶上；签名 GET 抽查第一个、中间、最后一个对象；不带签名访问应被拒绝（能下载只提醒，不阻止保存）。还没有版本时改为签名列一次存储桶。验证通过后网关发一个 10 分钟有效、只能用一次的编号，保存时只交编号，密钥不再传第二遍。查看时不显示 SecretKey，SecretId 只露首尾各 4 位；有"重填"。保存后立即生效，不用重启；写操作记录（添加 / 更换授权 key）。存在数据库 `cos_credentials` 表（结构版本 3），后台保存过就以后台为准，否则用配置 `Gateway:Cos:*` | 2026-11-11 用户要求放在版本页、先验证后保存。密钥按原文存：网关签名必须拿到原文，主机被攻破时任何加密都挡不住，止损靠在控制台禁用子账号密钥后到这里重填新 key |
+| 签名链接的抽查 | 添加游戏版本时，对象在授权 key 的存储桶上就直接用签名 `GET`（`Range: bytes=0-0`）抽查，不先发 `HEAD` | 签名里含请求方法，按 GET 签的链接用 HEAD 访问会被 COS 拒绝 |
 | 已知限制：后台页面的验证范围 | 版本页的文件选择只验证了 `<input type=file>` 的 change 路径，系统文件对话框与拖放没有实际操作过；后台页面脚本（`admin.js`）没有自动化测试，只靠浏览器检查（`evidence/admin-ui/`）与 e2e 的 C 轮 | 仓库没有 JS 测试设施；内置浏览器无法操作系统文件对话框（TASK-06 记录） |
 
 ### 14.2 版本文件与启动器配置
@@ -636,10 +639,10 @@ dotnet run --project Tool/Dfo.ReleaseTool -- content \
 ## 15. 部署事项
 
 - **反向代理**：
-  - 网关在反向代理之后时，转发给服务端的 `X-Forwarded-For` 与后台登录限流的 IP 分区取到的都是代理地址。需要接入 ForwardedHeaders 并配置可信代理；当前代码没有这项配置。
-  - 后台会话 Cookie 的 `Secure` 跟随请求协议（为了能在内网用 http 部署）。代理以 http 回源时，需要让网关看到原始的 https（同样经 ForwardedHeaders），否则 Cookie 不带 `Secure`。
+  - 网关在反向代理之后时，用配置 `Gateway:TrustedProxies`（如 `Gateway__TrustedProxies__0=127.0.0.1`）列出代理的 IP：只有从这些地址来的请求才读 `X-Forwarded-For`（取最右一跳）与 `X-Forwarded-Proto`，下载额度、后台登录限流与转发给服务端的客户端 IP 因此取到玩家的真实地址，后台会话 Cookie 也会按原始的 https 带上 `Secure`。不配置时两个头一律忽略（2026-11-11 加入；此前这里写的是"当前代码没有这项配置"）。
   - 按路径做访问控制：`/admin/` 与 `/admin/api/` 只对运营开放，`/api/launcher/v2/` 对玩家开放。
-- **会话密钥目录的权限**：`keys/` 与网关数据库同目录、未加密。数据库里本来就有服务端 token 与后台密码哈希，两者按同一目录权限保护，只给网关运行账号读写。
+- **会话密钥目录的权限**：`keys/` 与网关数据库同目录、未加密。数据库里本来就有服务端 token、后台密码哈希与授权 key 的 SecretKey 原文，两者按同一目录权限保护，只给网关运行账号读写。
+- **授权 key**：网关只用只有"数据读取"权限的子账号密钥。怀疑泄露时先在控制台禁用这把密钥（已签发的直签链接随即失效），再新建一把，在后台版本页"查看授权 key → 重填"验证并保存。
 - **启动器安装包预检耗时**：预检与添加启动器版本时，网关会下载整个安装包算 sha256、核对大小（约 15 MB），超时由 `LauncherDownloadTimeoutSeconds` 控制（默认 300 秒）；游戏版本只抽查对象，超时 `CdnTimeoutSeconds`（默认 10 秒）。网关到 CDN 的带宽决定后台点"添加"后的等待时间。
 - **NativeAOT 构建环境**：引导器需要 Visual Studio C++ 桌面开发工作负载；`vcvarsall` 按名字调用 `vswhere.exe`，要把 `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer` 加进 PATH，否则报 MSB3073。本地环境脚本已自动处理，CI 需要同样处理。
 - **信任根**：发布构建必须传入生产公钥（`-p:LauncherSigningPublicKey=`），网关配置 `Gateway:SigningPublicKey` 填同一把公钥；私钥不进仓库（第 14.2 节）。

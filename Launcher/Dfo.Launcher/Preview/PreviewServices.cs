@@ -188,6 +188,10 @@ public static class PreviewServices
                 : new(new LoginResponse("100000", new string('0', 32), DateTimeOffset.UtcNow.AddMinutes(3), new ChannelEndpoint("127.0.0.1", 7001)));
         }
 
+        /// <summary>预览不下载真实对象：按网关没有启用签发处理。</summary>
+        public Task<GatewayResult<DownloadLinksResponse>> RequestDownloadLinksAsync(DownloadLinksRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new GatewayResult<DownloadLinksResponse>(null, ApiErrorCodes.DownloadSigningDisabled, "预览不签发下载链接。", null, 404));
+
         public void Dispose()
         {
         }

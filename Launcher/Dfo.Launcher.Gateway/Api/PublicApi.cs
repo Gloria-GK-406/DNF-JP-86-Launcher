@@ -3,6 +3,7 @@ using System.Net;
 using Dfo.Launcher.Contracts;
 using Dfo.Launcher.Contracts.GameServer;
 using Dfo.Launcher.Contracts.Gateway;
+using Dfo.Launcher.Gateway.Downloads;
 using Dfo.Launcher.Gateway.Servers;
 using Dfo.Launcher.Gateway.Services;
 using Dfo.Launcher.Gateway.Status;
@@ -18,6 +19,9 @@ public static class PublicApi
     /// <summary>注册、登录请求体上限。</summary>
     public const int MaxCredentialsBytes = 4 * 1024;
 
+    /// <summary>申请下载链接的请求体上限：最多 500 个 sha256，留足余量。</summary>
+    public const int MaxDownloadRequestBytes = 64 * 1024;
+
     private const string JsonContentType = "application/json";
 
     public static IEndpointRouteBuilder MapPublicApi(this IEndpointRouteBuilder routes)
@@ -28,6 +32,7 @@ public static class PublicApi
         routes.MapGet(GatewayRoutes.Content, (ContentVersionService versions) => Manifest(versions.GetEffective()?.ManifestJson, "游戏"));
         routes.MapGet(GatewayRoutes.Launcher, (LauncherVersionService versions) => Manifest(versions.GetEffective()?.ManifestJson, "启动器"));
         routes.MapGet(GatewayRoutes.Changelog, GetChangelog);
+        routes.MapPost(GatewayRoutes.Downloads, IssueDownloadsAsync);
         routes.MapPost(GatewayRoutes.Register, (HttpContext context, GatewayStatusService status, GameServerClient client) =>
             ForwardAsync(context, status, client, GameServerRoutes.RegisterPath));
         routes.MapPost(GatewayRoutes.Login, (HttpContext context, GatewayStatusService status, GameServerClient client) =>
@@ -93,7 +98,7 @@ public static class PublicApi
             return Error(StatusCodes.Status503ServiceUnavailable, code, RejectionMessage(code));
         }
 
-        var body = await ReadBodyAsync(context.Request, context.RequestAborted).ConfigureAwait(false);
+        var body = await ReadBodyAsync(context.Request, MaxCredentialsBytes, context.RequestAborted).ConfigureAwait(false);
         if (body is null)
         {
             return Error(StatusCodes.Status413PayloadTooLarge, ApiErrorCodes.InvalidRequest, "请求体超过 4 KB。");
@@ -117,6 +122,35 @@ public static class PublicApi
         return new RawResult(response);
     }
 
+    /// <summary>签发下载链接（<see cref="DownloadService"/>）。维护中照常签发。</summary>
+    private static async Task<IResult> IssueDownloadsAsync(HttpContext context, DownloadService downloads)
+    {
+        var body = await ReadBodyAsync(context.Request, MaxDownloadRequestBytes, context.RequestAborted).ConfigureAwait(false);
+        if (body is null)
+        {
+            return Error(StatusCodes.Status413PayloadTooLarge, ApiErrorCodes.InvalidRequest, "请求体过大。");
+        }
+
+        DownloadLinksRequest? request;
+        try
+        {
+            request = System.Text.Json.JsonSerializer.Deserialize<DownloadLinksRequest>(body, ContractJson.Options);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return Error(StatusCodes.Status400BadRequest, ApiErrorCodes.InvalidRequest, "请求体不是有效的 JSON。");
+        }
+
+        try
+        {
+            return Json(downloads.Issue(ClientIp(context) ?? "unknown", request));
+        }
+        catch (DownloadRejectedException rejected)
+        {
+            return Error(rejected.StatusCode, rejected.Code, rejected.Message);
+        }
+    }
+
     private static string RejectionMessage(string code) => code switch
     {
         ApiErrorCodes.Maintenance => "服务器维护中。",
@@ -135,10 +169,10 @@ public static class PublicApi
         return (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString();
     }
 
-    /// <summary>读取请求体；超过 <see cref="MaxCredentialsBytes"/> 时返回 null。</summary>
-    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, CancellationToken cancellationToken)
+    /// <summary>读取请求体；超过 <paramref name="limit"/> 时返回 null。</summary>
+    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, int limit, CancellationToken cancellationToken)
     {
-        if (request.ContentLength is > MaxCredentialsBytes)
+        if (request.ContentLength > limit)
         {
             return null;
         }
@@ -148,7 +182,7 @@ public static class PublicApi
         int read;
         while ((read = await request.Body.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
         {
-            if (buffer.Length + read > MaxCredentialsBytes)
+            if (buffer.Length + read > limit)
             {
                 return null;
             }

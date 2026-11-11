@@ -35,6 +35,8 @@
     'event.delete': '删除活动',
     'content.add': '添加游戏版本',
     'launcher.add': '添加启动器版本',
+    'cos.add': '添加授权 key',
+    'cos.replace': '更换授权 key',
   };
 
   /* ---------- 格式 ---------- */
@@ -480,8 +482,8 @@
   /* ---------- 版本：只能添加，最新一条有效 ---------- */
   const rel = {
     load: async () => {
-      const [content, launcher] = await Promise.all([api('GET', 'versions/content'), api('GET', 'versions/launcher')]);
-      return { content, launcher };
+      const [content, launcher, cos] = await Promise.all([api('GET', 'versions/content'), api('GET', 'versions/launcher'), api('GET', 'downloads/credentials')]);
+      return { content, launcher, cos };
     },
     view() {
       const isContent = S.relTab === 'content';
@@ -491,13 +493,13 @@
       const chip = r => (r === list[0] ? '<span class="chip ok">当前有效</span>' : '<span class="chip">历史</span>');
       const row = (r, i, cells) => `<tr class="clickable ${r.id === S.relSel ? 'sel' : ''} ${i ? 'dimrow' : ''}" data-rsel="${r.id}">${cells}</tr>`;
       const table = !list.length ? '<div class="empty-line">无</div>' : isContent
-        ? `<div class="tablewrap"><table class="ledger"><thead><tr><th>版本</th><th>状态</th><th>文件</th><th>CDN 地址</th><th>添加</th></tr></thead><tbody>
+        ? `<div class="tablewrap"><table class="ledger"><thead><tr><th>版本</th><th>状态</th><th>文件</th><th>对象地址</th><th>添加</th></tr></thead><tbody>
             ${list.map((r, i) => row(r, i, `<td class="mono">${esc(r.version)}</td><td>${chip(r)}</td><td class="small nw">${r.fileCount ?? '—'} · ${fmtBytes(r.totalSize)}</td><td class="mono small nw">${esc((r.objectBase || '').replace(/^https?:\/\//, ''))}</td><td class="small faint nw">${fmtTime(r.addedAt)}</td>`)).join('')}</tbody></table></div>`
         : `<div class="tablewrap"><table class="ledger"><thead><tr><th>版本</th><th>状态</th><th>安装包</th><th>添加</th></tr></thead><tbody>
             ${list.map((r, i) => row(r, i, `<td class="mono">${esc(r.version)}</td><td>${chip(r)}</td><td class="small nw">${fmtBytes(r.size)}</td><td class="small faint nw">${fmtTime(r.addedAt)}</td>`)).join('')}</tbody></table></div>`;
       const detail = !sel ? '' : isContent
         ? `<section class="panel"><div class="panel-head"><h2 class="mono">${esc(sel.version)}</h2>${chip(sel)}</div>
-           <div class="panel-body form"><dl class="kv"><dt>CDN 地址</dt><dd class="mono">${esc(sel.objectBase || '—')}</dd><dt>文件</dt><dd>${sel.fileCount ?? '—'} 个 · ${fmtBytes(sel.totalSize)}</dd><dt>Script.pvf</dt><dd class="mono">${esc(sel.pvfSha256 || '—')}</dd><dt>添加</dt><dd>${fmtFull(sel.addedAt)}</dd></dl>
+           <div class="panel-body form"><dl class="kv"><dt>对象地址</dt><dd class="mono">${esc(sel.objectBase || '—')}</dd><dt>文件</dt><dd>${sel.fileCount ?? '—'} 个 · ${fmtBytes(sel.totalSize)}</dd><dt>Script.pvf</dt><dd class="mono">${esc(sel.pvfSha256 || '—')}</dd><dt>添加</dt><dd>${fmtFull(sel.addedAt)}</dd></dl>
            <div class="sub-title">更新内容</div>${changelogPreview(sel.version, 'client', sel.notes)}</div></section>`
         : `<section class="panel"><div class="panel-head"><h2>启动器 <span class="mono">${esc(sel.version)}</span></h2>${chip(sel)}</div>
            <div class="panel-body form"><dl class="kv"><dt>安装包</dt><dd class="mono">${esc(sel.url || '—')}</dd><dt>大小</dt><dd>${fmtBytes(sel.size)}</dd><dt>sha256</dt><dd class="mono">${esc(sel.sha256 || '—')}</dd><dt>添加</dt><dd>${fmtFull(sel.addedAt)}</dd></dl>
@@ -505,6 +507,7 @@
       return `
         <div class="ph"><h1>版本</h1>
           <div class="tools"><div class="tabs"><button type="button" data-rtab="content" aria-pressed="${isContent}">游戏内容</button><button type="button" data-rtab="launcher" aria-pressed="${!isContent}">启动器</button></div>
+            ${isContent ? keyButton() : ''}
             <button class="btn primary" type="button" id="addVer">＋ 添加${isContent ? '游戏' : '启动器'}版本</button></div></div>
         <div class="grid g-main-side"><section class="panel">${table}</section>${detail}</div>`;
     },
@@ -513,15 +516,94 @@
       $$('[data-rsel]').forEach(r => r.addEventListener('click', () => { S.relSel = +r.dataset.rsel; render(); }));
       const data = S.data || { content: [], launcher: [] };
       $('#addVer').addEventListener('click', () => startFlow(S.relTab === 'content' ? contentFlow(data.content[0]) : launcherFlow(data.launcher[0])));
+      $('#keyBtn')?.addEventListener('click', () => keyDialog(false));
     },
   };
+
+  /* ---------- 授权 key：网关用它给私有存储桶里的对象签发下载链接 ---------- */
+  // 填写或重填后先验证，通过后才能保存；改动任何一项都要重新验证。保存时只交验证编号，密钥不再传第二遍。
+  const cosState = () => (S.data && S.data.cos) || { configured: false };
+  const keyButton = () => {
+    const c = cosState();
+    return `<button class="btn" type="button" id="keyBtn"><span class="pill ${c.configured ? 'ok' : 'attn'}"><i></i></span>${c.configured ? '查看授权 key' : '添加授权 key'}</button>`;
+  };
+  const CHECK_ICON = { ok: '✓', bad: '✕', warn: '!' };
+  const checkRows = checks => `<div class="checks">${checks.map(c => `<div class="${c.status}"><i>${CHECK_ICON[c.status] || ''}</i><span>${esc(c.text)}</span></div>`).join('')}</div>`;
+
+  function keyDialog(refill) {
+    const c = cosState();
+    const edit = refill || !c.configured;
+    const title = !c.configured ? '添加授权 key' : edit ? '重填授权 key' : '授权 key';
+    const fromAdmin = c.configured && c.source === 'admin';
+    const body = edit
+      ? `<div class="form">
+          <div class="fgrid"><div class="field"><label for="kB">存储桶</label><input class="input mono" id="kB" autocomplete="off" placeholder="名称-APPID" value="${esc(c.bucket || '')}"><span class="err" data-err="bucket"></span></div>
+            <div class="field"><label for="kR">地域</label><input class="input mono" id="kR" autocomplete="off" placeholder="ap-beijing" value="${esc(c.region || '')}"><span class="err" data-err="region"></span></div></div>
+          <div class="field"><label for="kI">SecretId</label><input class="input mono" id="kI" autocomplete="off"><span class="err" data-err="secretId"></span></div>
+          <div class="field"><label for="kK">SecretKey</label><input class="input mono" id="kK" type="password" autocomplete="new-password"><span class="hint">保存后不再显示</span><span class="err" data-err="secretKey"></span></div>
+          <div id="kRes"></div></div>`
+      : `<dl class="kvlist" style="border:1px solid var(--line);border-radius:4px">
+          <dt>存储桶</dt><dd class="mono">${esc(c.bucket)}</dd><dt>地域</dt><dd class="mono">${esc(c.region)}</dd>
+          <dt>SecretId</dt><dd class="mono">${esc(c.secretIdMask)}</dd><dt>SecretKey</dt><dd class="faint">已保存，不显示</dd>
+          ${fromAdmin
+            ? `<dt>验证</dt><dd><span class="pill ok"><i></i>通过</span><span class="faint small" style="margin-left:8px">${fmtFull(c.savedAt)}${c.verifiedVersion ? ` · 版本 ${esc(c.verifiedVersion)}` : ''}</span></dd>`
+            : '<dt>来源</dt><dd>配置文件（环境变量）</dd>'}</dl>`;
+    const foot = edit
+      ? '<button class="btn" type="button" data-x>取消</button><button class="btn" type="button" id="kTest">验证</button><button class="btn primary" type="button" id="kSave" disabled>保存</button>'
+      : '<button class="btn" type="button" id="kRe">重填</button><span style="flex:1"></span><button class="btn primary" type="button" data-x>关闭</button>';
+    $('#modal').innerHTML = `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><header><h3 id="dlg-t">${title}</h3></header><div class="body">${body}</div><footer>${foot}</footer></div></div>`;
+    $$('#modal [data-x]').forEach(b => b.addEventListener('click', closeDialog));
+    if (!edit) { $('#kRe').addEventListener('click', () => keyDialog(true)); $('#kRe').focus(); return; }
+
+    const ids = ['kB', 'kR', 'kI', 'kK'];
+    let verificationId = null;
+    const reset = () => { verificationId = null; $('#kSave').disabled = true; $('#kRes').innerHTML = ''; };
+    ids.forEach(id => $(`#${id}`).addEventListener('input', () => { reset(); clearFieldErrors(); }));
+    $(c.bucket ? '#kI' : '#kB').focus();
+
+    $('#kTest').addEventListener('click', async () => {
+      clearFieldErrors(); reset();
+      const btn = $('#kTest'); btn.disabled = true; btn.textContent = '验证中…';
+      const req = { bucket: $('#kB').value.trim(), region: $('#kR').value.trim(), secretId: $('#kI').value.trim(), secretKey: $('#kK').value.trim() };
+      let res;
+      try {
+        res = await api('POST', 'downloads/credentials/verify', req);
+      } catch (err) {
+        if (!btn.isConnected) return;
+        btn.disabled = false; btn.textContent = '验证';
+        if (err.handled) return;
+        if (err.status === 400 && setFieldErrors(err.fieldErrors)) return;
+        $('#kRes').innerHTML = checkRows([{ status: 'bad', text: err.message }]);
+        return;
+      }
+      if (!btn.isConnected) return;
+      btn.disabled = false; btn.textContent = '验证';
+      $('#kRes').innerHTML = checkRows(res.checks || []);
+      verificationId = res.ok ? res.verificationId : null;
+      $('#kSave').disabled = !verificationId;
+    });
+
+    $('#kSave').addEventListener('click', async () => {
+      if (!verificationId) return;
+      const btn = $('#kSave'); btn.disabled = true;
+      try {
+        await api('POST', 'downloads/credentials', { verificationId });
+        closeDialog();
+        toast(c.configured ? '授权 key 已更换，立即生效' : '授权 key 已保存，立即生效');
+        await refresh();
+      } catch (err) {
+        if (!btn.isConnected || err.handled) return;
+        $('#kRes').innerHTML = checkRows([{ status: 'bad', text: err.message }]);
+      }
+    });
+  }
 
   const CONTENT_STEPS = f => [
     { codes: ['signing_key_not_configured', 'invalid_signature'], ok: () => '签名有效' },
     { codes: ['invalid_manifest'], ok: () => `版本文件格式正确：<b class="mono">${esc(f.fileName)}</b>` },
     { codes: ['version_not_greater'], ok: p => (p.baseVersion ? `版本号 <b class="mono">${esc(p.version)}</b> 大于当前有效版本 <span class="mono">${esc(p.baseVersion)}</span>` : `版本号 <b class="mono">${esc(p.version)}</b>`) },
     {
-      codes: ['object_unavailable'], ok: p => `抽查 CDN 上 ${(p.spotChecks || []).length} 个文件均可下载`,
+      codes: ['object_unavailable'], ok: p => `抽查 ${(p.spotChecks || []).length} 个文件均可下载`,
       extra: p => (p.spotChecks || []).filter(c => !c.ok).map(c => `<div class="bad"><i></i><span class="mono small">${esc(c.url)} · ${c.statusCode ?? esc(c.detail || '')}</span></div>`).join(''),
     },
   ];

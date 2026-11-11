@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dfo.Launcher.Contracts;
 using Dfo.Launcher.Contracts.GameServer;
 using Dfo.Launcher.Contracts.Manifests;
+using Dfo.Launcher.Gateway.Downloads;
 using Dfo.Launcher.Gateway.Releases;
 using Dfo.Launcher.Gateway.Servers;
 using Dfo.Launcher.Gateway.Storage;
@@ -55,6 +56,24 @@ public sealed record BindRequest
 public sealed record MaintenanceRequest
 {
     public bool? Maintenance { get; init; }
+}
+
+/// <summary><c>POST downloads/credentials/verify</c>：要验证的授权 key。</summary>
+public sealed record CosVerifyRequest
+{
+    public string? Bucket { get; init; }
+
+    public string? Region { get; init; }
+
+    public string? SecretId { get; init; }
+
+    public string? SecretKey { get; init; }
+}
+
+/// <summary><c>POST downloads/credentials</c>：保存验证通过的那组值。</summary>
+public sealed record CosSaveRequest
+{
+    public string? VerificationId { get; init; }
 }
 
 // ---- 响应体 ----
@@ -277,5 +296,44 @@ public sealed record ServerView
             Maintenance = maintenance,
             Pvf = pvf,
         };
+    }
+}
+
+/// <summary>
+/// <c>GET downloads/credentials</c>：当前生效的授权 key，不含 SecretKey，SecretId 只露首尾。
+/// <see cref="Source"/>：<c>admin</c>（后台保存）、<c>config</c>（配置文件或环境变量），未配置时为 null。
+/// </summary>
+public sealed record CosCredentialsView
+{
+    public required bool Configured { get; init; }
+
+    public string? Source { get; init; }
+
+    public string? Bucket { get; init; }
+
+    public string? Region { get; init; }
+
+    public string? SecretIdMask { get; init; }
+
+    public DateTimeOffset? SavedAt { get; init; }
+
+    /// <summary>保存前验证时用的游戏版本；还没有版本时为 null。</summary>
+    public string? VerifiedVersion { get; init; }
+
+    public static CosCredentialsView From(CosCredentialState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Credentials is not { } credentials
+            ? new CosCredentialsView { Configured = false }
+            : new CosCredentialsView
+            {
+                Configured = true,
+                Source = state.Source == CosCredentialSource.Admin ? "admin" : "config",
+                Bucket = credentials.Bucket,
+                Region = credentials.Region,
+                SecretIdMask = credentials.SecretIdMask,
+                SavedAt = state.SavedAt,
+                VerifiedVersion = state.VerifiedVersion,
+            };
     }
 }

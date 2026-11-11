@@ -80,6 +80,9 @@ public sealed class GatewayConnection(ILauncherConfigurationSource configuration
     public Task<GatewayResult<LoginResponse>> LoginAsync(string loginId, string password, CancellationToken cancellationToken) =>
         this.CallAsync(client => client.LoginAsync(loginId, password, cancellationToken));
 
+    public Task<GatewayResult<DownloadLinksResponse>> RequestDownloadLinksAsync(DownloadLinksRequest request, CancellationToken cancellationToken) =>
+        this.CallAsync(client => client.RequestDownloadLinksAsync(request, cancellationToken));
+
     public void Dispose()
     {
         List<IGatewayClient> clients;

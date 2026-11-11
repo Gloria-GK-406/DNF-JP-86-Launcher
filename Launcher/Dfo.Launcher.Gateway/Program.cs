@@ -26,6 +26,7 @@ public sealed class Program
         builder.Services.AddGateway(builder.Configuration);
 
         var app = builder.Build();
+        app.UseGatewayForwardedHeaders();
         app.UseApiErrors();
         app.UseRateLimiter();
         app.UseAdminPage();

@@ -514,4 +514,64 @@ public sealed class ObjectDownloaderTests : IAsyncLifetime
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running.WaitAsync(Timeout));
         Assert.Equal(50_000, new FileInfo(this.scenario.PartPath(file)).Length);
     }
+
+    [Fact]
+    public async Task ForbiddenResponseDropsTheLinkAndRetriesWithANewOne()
+    {
+        var version = this.scenario.Publish("1.0", new Dictionary<string, byte[]> { ["DNF.exe"] = ReleaseWorkspace.Random(32 * 1024) });
+        var links = new CountingLinks();
+        this.scenario.Handler.ForbidNext(1);
+
+        var result = await this.scenario.CreateDownloader()
+            .RunAsync(this.scenario.GameDirectory, version.AllDownloads(), links, progress: null, CancellationToken.None)
+            .WaitAsync(Timeout);
+
+        Assert.Equal(DownloadOutcome.Completed, result.Outcome);
+        Assert.Equal(1, links.Invalidations);
+        Assert.Equal(2, links.Requests);
+    }
+
+    [Fact]
+    public async Task RejectedLinkStopsTheSessionWithItsMessage()
+    {
+        var version = this.scenario.Publish("1.0", new Dictionary<string, byte[]> { ["DNF.exe"] = ReleaseWorkspace.Random(32 * 1024) });
+        this.scenario.Handler.ClearSent();
+
+        var result = await this.scenario.CreateDownloader()
+            .RunAsync(this.scenario.GameDirectory, version.AllDownloads(), new RejectingLinks(), progress: null, CancellationToken.None)
+            .WaitAsync(Timeout);
+
+        Assert.Equal(DownloadOutcome.Failed, result.Outcome);
+        Assert.Equal(DownloadErrors.QuotaExceeded, result.ErrorCode);
+        Assert.Equal("今天的下载额度已用完", result.Message);
+        Assert.Empty(this.scenario.Handler.Sent);
+    }
+
+    private sealed class CountingLinks : IObjectLinkSource
+    {
+        private int requests;
+        private int invalidations;
+
+        public int Requests => this.requests;
+
+        public int Invalidations => this.invalidations;
+
+        public Task<Uri> GetAsync(PlannedDownload download, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref this.requests);
+            return Task.FromResult(download.ObjectUri);
+        }
+
+        public void Invalidate(PlannedDownload download) => Interlocked.Increment(ref this.invalidations);
+    }
+
+    private sealed class RejectingLinks : IObjectLinkSource
+    {
+        public Task<Uri> GetAsync(PlannedDownload download, CancellationToken cancellationToken) =>
+            throw new DownloadLinkException(DownloadErrors.QuotaExceeded, "今天的下载额度已用完");
+
+        public void Invalidate(PlannedDownload download)
+        {
+        }
+    }
 }

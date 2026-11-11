@@ -160,6 +160,15 @@ internal sealed class GatewayTestHost : IAsyncDisposable
             // 显式写空值，避免开发机上的环境变量混进测试。
             builder.UseSetting("Gateway:Admin:InitialPassword", options.AdminPassword ?? string.Empty);
             builder.UseSetting("Gateway:SigningPublicKey", options.SigningPublicKey ?? string.Empty);
+            foreach (var key in new[] { "SecretId", "SecretKey", "Bucket", "Region" })
+            {
+                builder.UseSetting("Gateway:Cos:" + key, string.Empty);
+            }
+
+            foreach (var (key, value) in options.Settings)
+            {
+                builder.UseSetting(key, value);
+            }
 
             // 后台轮询只在启动时跑一次；测试用 RefreshAsync 驱动轮询。
             builder.UseSetting("Gateway:PollIntervalSeconds", "3600");
@@ -176,6 +185,8 @@ internal sealed class GatewayTestHost : IAsyncDisposable
                 {
                     services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
                 }
+
+                options.ConfigureServices?.Invoke(services);
             });
         }
     }
@@ -206,6 +217,12 @@ internal sealed record GatewayTestHostOptions
 
     /// <summary>为 true 时会话密钥按网关配置持久化到数据库同目录的 <c>keys/</c>，而不是只放内存。</summary>
     public bool PersistentDataProtection { get; init; }
+
+    /// <summary>附加配置（如 <c>Gateway:Cos:*</c>、<c>Gateway:Downloads:*</c>），在默认值之后设置。</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>在网关的服务注册之后再改动（如把访问对象存储的 HttpClient 换成假的）。</summary>
+    public Action<IServiceCollection>? ConfigureServices { get; init; }
 
     public static string NewPassword() =>
         "pw-" + Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18));

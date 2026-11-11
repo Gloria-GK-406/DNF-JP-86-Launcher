@@ -9,7 +9,11 @@ namespace Dfo.Launcher.Gateway.Storage;
 /// </summary>
 public sealed class GatewayDatabase
 {
-    public const int SchemaVersion = 1;
+    /// <summary>
+    /// 2：新增 <c>download_grants</c>（下载链接签发记录）；3：新增 <c>cos_credentials</c>（后台填写的授权 key）。
+    /// 旧库打开时自动建表并升级。
+    /// </summary>
+    public const int SchemaVersion = 3;
 
     // 单行表用 CHECK (id = 1) 固定行号；版本与操作记录用触发器禁止修改和删除（RQ-014、RQ-015）。
     private const string SchemaSql = """
@@ -80,6 +84,25 @@ public sealed class GatewayDatabase
             salt TEXT NOT NULL,
             iterations INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS download_grants (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            at INTEGER NOT NULL,
+            ip TEXT NOT NULL,
+            version TEXT NOT NULL,
+            objects INTEGER NOT NULL,
+            bytes INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS cos_credentials (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            bucket TEXT NOT NULL,
+            region TEXT NOT NULL,
+            secret_id TEXT NOT NULL,
+            secret_key TEXT NOT NULL,
+            saved_at INTEGER NOT NULL,
+            verified_version TEXT
+        );
+        CREATE INDEX IF NOT EXISTS download_grants_at ON download_grants (at);
+        CREATE INDEX IF NOT EXISTS download_grants_ip_at ON download_grants (ip, at);
         CREATE TRIGGER IF NOT EXISTS content_versions_no_update BEFORE UPDATE ON content_versions
             BEGIN SELECT RAISE(ABORT, 'content_versions is append-only'); END;
         CREATE TRIGGER IF NOT EXISTS content_versions_no_delete BEFORE DELETE ON content_versions
@@ -224,6 +247,15 @@ public sealed class GatewayDatabase
                 {
                     throw new InvalidOperationException(
                         $"数据库 {this.FilePath} 的结构版本为 {existing}，高于本网关支持的 {SchemaVersion}。");
+                }
+                else if (Convert.ToInt64(existing, System.Globalization.CultureInfo.InvariantCulture) < SchemaVersion)
+                {
+                    // 新表都是 CREATE ... IF NOT EXISTS，上面已经建好；这里只记下新的结构版本。
+                    using var update = connection.CreateCommand();
+                    update.Transaction = transaction;
+                    update.CommandText = "UPDATE schema_version SET version = $version WHERE id = 1";
+                    update.Parameters.AddWithValue("$version", SchemaVersion);
+                    update.ExecuteNonQuery();
                 }
             }
 

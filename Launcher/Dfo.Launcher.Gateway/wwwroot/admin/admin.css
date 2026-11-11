@@ -199,7 +199,7 @@ table.ledger { width: 100%; border-collapse: collapse; font-size: 13px; }
 .checks { display: grid; gap: 6px; }
 .checks div { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; font-size: 12.5px; align-items: start; }
 .checks i { font-style: normal; font-weight: 700; text-align: center; }
-.checks .ok i { color: var(--ok); } .checks .bad i { color: var(--crit); } .checks .bad { color: var(--crit); }
+.checks .ok i { color: var(--ok); } .checks .bad i { color: var(--crit); } .checks .bad { color: var(--crit); } .checks .warn i, .checks .warn { color: var(--attn); }
 pre.json { margin: 0; padding: 12px 14px; background: var(--surface-2); border-radius: 4px; border: 1px solid var(--line); font: 12px/1.6 var(--font-data); overflow: auto; white-space: pre; color: var(--ink-2); max-height: 260px; }
 pre.json .k { color: var(--accent); } pre.json .s { color: var(--ok); }
 

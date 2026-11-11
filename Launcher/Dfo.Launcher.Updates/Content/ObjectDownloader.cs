@@ -90,6 +90,11 @@ public static class DownloadErrors
     public const string ObjectMissing = "object_missing";
 
     public const string ObjectMissingMessage = "更新文件已变化，请重新检查更新";
+
+    /// <summary>网关拒绝签发下载链接：额度已用完。消息来自网关，说明是当天还是当月。</summary>
+    public const string QuotaExceeded = "download_quota_exceeded";
+
+    public const string QuotaExceededMessage = "下载额度已用完，请稍后再试或从网盘下载完整客户端";
 }
 
 /// <summary>
@@ -102,6 +107,8 @@ public static class DownloadErrors
 /// 有进展的断线不计失败，等 <see cref="ObjectDownloaderOptions.ResumeDelay"/> 后续传，每个文件最多
 /// <see cref="ObjectDownloaderOptions.MaxResumesPerFile"/> 次；</item>
 /// <item>404 立即停止整个会话，报 <see cref="DownloadErrors.ObjectMissing"/>，不重试；</item>
+/// <item>每次请求前向 <see cref="IObjectLinkSource"/> 要地址（私有存储桶时是网关签发的链接）；403 时丢掉这个链接、按普通失败重试，
+/// 下次重新申请；申请被拒（额度用完、版本已变）立即停止整个会话；</item>
 /// <item>暂停只取消正在进行的读写，<c>.part</c> 保留；全部状态都在磁盘上，换一个实例（进程重启）同样能续传。</item>
 /// </list>
 /// 只写 staging 目录，不碰游戏文件。传入的 <see cref="HttpClient"/> 不要开启自动解压（对象按原始字节校验与续传）。
@@ -164,6 +171,15 @@ public sealed class ObjectDownloader
         string gameDirectory,
         IReadOnlyList<PlannedDownload> downloads,
         IProgress<DownloadProgress>? progress,
+        CancellationToken cancellationToken) =>
+        await this.RunAsync(gameDirectory, downloads, links: null, progress, cancellationToken).ConfigureAwait(false);
+
+    /// <param name="links">下载地址的来源；为 null 时用版本文件里的直链。</param>
+    public async Task<DownloadResult> RunAsync(
+        string gameDirectory,
+        IReadOnlyList<PlannedDownload> downloads,
+        IObjectLinkSource? links,
+        IProgress<DownloadProgress>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameDirectory);
@@ -192,7 +208,7 @@ public sealed class ObjectDownloader
             tracker.Report(force: true);
             using var abort = new CancellationTokenSource();
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, pauseSource.Token, abort.Token);
-            var session = new Session(gameDirectory, tracker, abort);
+            var session = new Session(gameDirectory, tracker, abort, links ?? DirectObjectLinks.Instance);
             using (var slots = new SemaphoreSlim(this.options.MaxConcurrency))
             {
                 await Task.WhenAll(items.Select(item => this.RunItemAsync(session, item, slots, stop.Token))).ConfigureAwait(false);
@@ -310,6 +326,11 @@ public sealed class ObjectDownloader
                 session.Fail(DownloadErrors.ObjectMissing, DownloadErrors.ObjectMissingMessage, item.Path);
                 return;
             }
+            catch (DownloadLinkException rejected)
+            {
+                session.Fail(rejected.Code, rejected.Message, item.Path);
+                return;
+            }
             catch (Exception exception) when (IsRetriable(exception, token))
             {
                 // 传输中断但 .part 比以前任何时候都长：有进展，不计失败，等一小段时间后续传。
@@ -407,7 +428,8 @@ public sealed class ObjectDownloader
         }
 
         session.Tracker.SetCounted(item, existing);
-        using var request = new HttpRequestMessage(HttpMethod.Get, item.Download.ObjectUri);
+        var uri = await session.Links.GetAsync(item.Download, token).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         if (existing > 0)
         {
             request.Headers.Range = new RangeHeaderValue(existing, null);
@@ -420,6 +442,10 @@ public sealed class ObjectDownloader
         {
             case HttpStatusCode.NotFound:
                 throw new ObjectMissingException();
+            case HttpStatusCode.Forbidden:
+                // 签名链接过期或被拒：丢掉它，按普通失败重试时会重新申请。
+                session.Links.Invalidate(item.Download);
+                throw new DownloadAttemptException("HTTP 403");
             case HttpStatusCode.RequestedRangeNotSatisfiable when existing > 0:
                 if (existing != expected)
                 {
@@ -681,8 +707,10 @@ public sealed class ObjectDownloader
 
     private sealed record Failure(string Code, string Message, string Path);
 
-    private sealed class Session(string gameDirectory, ProgressTracker tracker, CancellationTokenSource abort)
+    private sealed class Session(string gameDirectory, ProgressTracker tracker, CancellationTokenSource abort, IObjectLinkSource links)
     {
+        public IObjectLinkSource Links { get; } = links;
+
         private readonly object gate = new();
         private Failure? failure;
 
