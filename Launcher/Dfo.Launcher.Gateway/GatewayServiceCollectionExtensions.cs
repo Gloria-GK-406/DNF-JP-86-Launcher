@@ -1,3 +1,4 @@
+using System.Net;
 using Dfo.Launcher.Contracts.Signing;
 using Dfo.Launcher.Gateway.Admin;
 using Dfo.Launcher.Gateway.Downloads;
@@ -6,6 +7,7 @@ using Dfo.Launcher.Gateway.Servers;
 using Dfo.Launcher.Gateway.Services;
 using Dfo.Launcher.Gateway.Status;
 using Dfo.Launcher.Gateway.Storage;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
@@ -28,6 +30,9 @@ public static class GatewayServiceCollectionExtensions
             .Validate(
                 options => options.Cos.TrafficLimitBitsPerSecond == 0 || options.Cos.TrafficLimitBitsPerSecond is >= CosUrlSigner.MinTrafficLimit and <= CosUrlSigner.MaxTrafficLimit,
                 "Gateway:Cos:TrafficLimitBitsPerSecond 必须为 0 或在 819200–838860800 之间。")
+            .Validate(
+                options => options.TrustedProxies.All(proxy => IPAddress.TryParse(proxy?.Trim(), out _)),
+                "Gateway:TrustedProxies 只能填 IP 地址。")
             .Validate(options => options.Downloads.PerIpDailyBytes >= 0 && options.Downloads.MonthlyBytes >= 0, "Gateway:Downloads 的额度不能为负数。")
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
@@ -90,6 +95,34 @@ public static class GatewayServiceCollectionExtensions
         services.AddSingleton<ServerPoller>();
         services.AddHostedService(provider => provider.GetRequiredService<ServerPoller>());
         return services;
+    }
+
+    /// <summary>
+    /// 配置了 <see cref="GatewayOptions.TrustedProxies"/> 时，按代理传来的 <c>X-Forwarded-For</c>、<c>X-Forwarded-Proto</c>
+    /// 改写客户端 IP 与协议。只信任列出的地址、只取最右一跳：客户端自己伪造的头会被代理追加的一跳盖过。必须最先调用。
+    /// </summary>
+    public static IApplicationBuilder UseGatewayForwardedHeaders(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        var proxies = app.ApplicationServices.GetRequiredService<IOptions<GatewayOptions>>().Value.TrustedProxies;
+        if (proxies.Count == 0)
+        {
+            return app;
+        }
+
+        var options = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+            ForwardLimit = 1,
+        };
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        foreach (var proxy in proxies)
+        {
+            options.KnownProxies.Add(IPAddress.Parse(proxy.Trim()));
+        }
+
+        return app.UseForwardedHeaders(options);
     }
 
     private static bool IsEmptyOrValidPublicKey(string? key)

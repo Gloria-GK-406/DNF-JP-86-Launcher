@@ -639,8 +639,7 @@ dotnet run --project Tool/Dfo.ReleaseTool -- content \
 ## 15. 部署事项
 
 - **反向代理**：
-  - 网关在反向代理之后时，转发给服务端的 `X-Forwarded-For` 与后台登录限流的 IP 分区取到的都是代理地址。需要接入 ForwardedHeaders 并配置可信代理；当前代码没有这项配置。
-  - 后台会话 Cookie 的 `Secure` 跟随请求协议（为了能在内网用 http 部署）。代理以 http 回源时，需要让网关看到原始的 https（同样经 ForwardedHeaders），否则 Cookie 不带 `Secure`。
+  - 网关在反向代理之后时，用配置 `Gateway:TrustedProxies`（如 `Gateway__TrustedProxies__0=127.0.0.1`）列出代理的 IP：只有从这些地址来的请求才读 `X-Forwarded-For`（取最右一跳）与 `X-Forwarded-Proto`，下载额度、后台登录限流与转发给服务端的客户端 IP 因此取到玩家的真实地址，后台会话 Cookie 也会按原始的 https 带上 `Secure`。不配置时两个头一律忽略（2026-11-11 加入；此前这里写的是"当前代码没有这项配置"）。
   - 按路径做访问控制：`/admin/` 与 `/admin/api/` 只对运营开放，`/api/launcher/v2/` 对玩家开放。
 - **会话密钥目录的权限**：`keys/` 与网关数据库同目录、未加密。数据库里本来就有服务端 token、后台密码哈希与授权 key 的 SecretKey 原文，两者按同一目录权限保护，只给网关运行账号读写。
 - **授权 key**：网关只用只有"数据读取"权限的子账号密钥。怀疑泄露时先在控制台禁用这把密钥（已签发的直签链接随即失效），再新建一把，在后台版本页"查看授权 key → 重填"验证并保存。

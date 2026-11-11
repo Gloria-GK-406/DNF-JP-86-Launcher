@@ -26,6 +26,13 @@ public sealed class GatewayOptions
     /// <summary>添加启动器版本时下载安装包校验 sha256 的超时（整个下载）。</summary>
     public int LauncherDownloadTimeoutSeconds { get; set; } = 300;
 
+    /// <summary>
+    /// 反向代理的 IP（如本机的 Caddy 填 <c>127.0.0.1</c>）。非空时，只有从这些地址来的请求才读
+    /// <c>X-Forwarded-For</c>（取最右一跳作为客户端 IP）与 <c>X-Forwarded-Proto</c>；为空时两个头一律忽略。
+    /// 下载额度、后台登录限流与转发给服务端的客户端 IP 都依赖它，网关放到反向代理后面时必须配置。
+    /// </summary>
+    public List<string> TrustedProxies { get; set; } = [];
+
     /// <summary>运营后台账号（配置节 <c>Gateway:Admin</c>）。</summary>
     public AdminOptions Admin { get; set; } = new();
 
