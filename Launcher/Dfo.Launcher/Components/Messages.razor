@@ -1,0 +1,14 @@
+@inherits ShellComponent
+
+@if (Shell.AccountNotice is { } notice)
+{
+    <div class="notice" role="status">@notice</div>
+}
+@if (Shell.AccountError is { } error)
+{
+    <div class="err" role="alert">@error</div>
+}
+@if (Shell.FieldErrors.Count > 0)
+{
+    <div class="err" role="alert">@string.Join("\n", Shell.FieldErrors)</div>
+}

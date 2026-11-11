@@ -1,0 +1,5 @@
+d18ebee72e2a05e820bf13d0a7f7eaa8eeadafdf
+?? .rks-agent/tasks/gate-api-and-standalone-launcher/attempts/spec-002-launcher-gate-sync/evidence/
+?? .rks-agent/tasks/gate-api-and-standalone-launcher/attempts/spec-002-launcher-gate-sync/reviews/
+?? .rks-agent/tasks/gate-api-and-standalone-launcher/attempts/spec-002-launcher-gate-sync/verification/
+?? .rks-agent/tasks/gate-api-and-standalone-launcher/attempts/spec-003-standalone-launcher/

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Dfo.Launcher.Contracts\Dfo.Launcher.Contracts.csproj" />
+    <ProjectReference Include="..\Dfo.Launcher.Updates\Dfo.Launcher.Updates.csproj" />
+    <ProjectReference Include="..\Dfo.ReleaseTool\Dfo.ReleaseTool.csproj" />
+    <ProjectReference Include="..\Dfo.Launcher.Mocks\Dfo.Launcher.Mocks.csproj" />
+    <!-- 引导器与 Updates 编译了同一份 CurrentPointer/LauncherLayout 源文件，用外部别名区分，按 JIT 方式测试其决策。 -->
+    <ProjectReference Include="..\Dfo.Launcher.Bootstrapper\Dfo.Launcher.Bootstrapper.csproj" Aliases="bootstrapper" />
+  </ItemGroup>
+</Project>

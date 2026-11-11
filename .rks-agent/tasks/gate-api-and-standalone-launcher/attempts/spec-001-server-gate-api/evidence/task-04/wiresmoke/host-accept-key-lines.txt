@@ -1,0 +1,13 @@
+38:      Effective startup configuration: … ChannelPort=14303; GamePorts=14304,14305,14306
+228:      Now listening on: http://127.0.0.1:14307
+244:      Request finished HTTP/1.1 GET http://127.0.0.1:14307/api/gate/v1/status - 200 - application/json;+charset=utf-8 122.3440ms
+250:      Gate register from 127.0.0.1.
+258:      Request finished HTTP/1.1 POST http://127.0.0.1:14307/api/gate/v1/register - 201 - application/json;+charset=utf-8 165.5734ms
+264:      Gate login from 127.0.0.1.
+270:      Request finished HTTP/1.1 POST http://127.0.0.1:14307/api/gate/v1/login - 200 - application/json;+charset=utf-8 80.7161ms
+272:      Create character Game:01-00-00-00 account=1 job=0: Created character=1
+278:      Gate login from 127.0.0.1.
+284:      Request finished HTTP/1.1 POST http://127.0.0.1:14307/api/gate/v1/login - 200 - application/json;+charset=utf-8 73.8252ms
+286:      Accept quest Game:02-00-00-00 account=1: quest=1016 accepted trigger=1 items=0
+288:      Accept quest Game:02-00-00-00 account=1: quest=101 accepted trigger=1 items=0
+290:      Accept quest Game:02-00-00-00 account=1: quest=1016 refused(AlreadyActive) trigger=0 items=0

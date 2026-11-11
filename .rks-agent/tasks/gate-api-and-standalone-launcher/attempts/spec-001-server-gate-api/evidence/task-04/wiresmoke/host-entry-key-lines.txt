@@ -1,0 +1,10 @@
+38:      Effective startup configuration: … ChannelPort=9613; GamePorts=9614,9615,9616
+228:      Now listening on: http://127.0.0.1:9617
+244:      Request finished HTTP/1.1 GET http://127.0.0.1:9617/api/gate/v1/status - 200 - application/json;+charset=utf-8 127.1143ms
+250:      Gate register from 127.0.0.1.
+258:      Request finished HTTP/1.1 POST http://127.0.0.1:9617/api/gate/v1/register - 201 - application/json;+charset=utf-8 157.2050ms
+264:      Gate login from 127.0.0.1.
+270:      Request finished HTTP/1.1 POST http://127.0.0.1:9617/api/gate/v1/login - 200 - application/json;+charset=utf-8 78.8414ms
+272:      Create character Game:01-00-00-00 account=1 job=0: Created character=1
+278:      Gate login from 127.0.0.1.
+284:      Request finished HTTP/1.1 POST http://127.0.0.1:9617/api/gate/v1/login - 200 - application/json;+charset=utf-8 80.0578ms

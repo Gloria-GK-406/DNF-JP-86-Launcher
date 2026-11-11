@@ -1,0 +1,44 @@
+# TASK-03 测试摘要（服务端 worktree E:\Project\DNF\DNF-JP-86-Server-gate，分支 feature/304-gate-api，基线 07f42443f，未提交改动）
+# 2026-11-09，不带 PVF_ARCHIVE_PATH（本机默认位置无 Script.pvf）
+
+## RED（AC-010）：dotnet test Server/tests/Dfo.Server.HttpApi.Tests --no-build --filter "FullyQualifiedName~RetiredLauncherV1RoutesAreNotFound"（v1 未删除时）
+  失败 Dfo.Server.HttpApi.Tests.HttpApiPipelineTests.RetiredLauncherV1RoutesAreNotFound
+Expected: 404
+Actual:   200
+失败!  - 失败:     1，通过:     0，已跳过:     0，总计:     1 - Dfo.Server.HttpApi.Tests.dll (net10.0)
+
+## GREEN（删除 v1 后）：同一命令
+已通过! - 失败:     0，通过:     1，已跳过:     0，总计:     1 - Dfo.Server.HttpApi.Tests.dll (net10.0)
+
+## RED 偏离（AC-001 子进程、N-1、N-2）：在生产改动之前先写入并运行
+dotnet test Server/tests/Dfo.Server.Host.Tests --no-build --filter "FullyQualifiedName~The_gate_token_comes|FullyQualifiedName~An_invalid_gate_token|FullyQualifiedName~Status_started_at"
+已通过! - 失败:     0，通过:     7，已跳过:     0，总计:     7 - Dfo.Server.Host.Tests.dll (net10.0)
+dotnet test Server/tests/Dfo.Server.HttpApi.Tests --no-build --filter "FullyQualifiedName~StatusIsUnavailable"
+已通过! - 失败:     0，通过:     5，已跳过:     0，总计:     5 - Dfo.Server.HttpApi.Tests.dll (net10.0)
+分类：行为已由 TASK-01（配置管线、trim、校验）与 TASK-02（HostStartTime、异常只记类型名）实现，这些是补强用例，不是 RED。
+替代证据：对生产代码做临时变异（每次运行后 git checkout 还原，git status 确认 src 无残留），用例转红：
+- M1 GateEndpoints 把 error 作为异常参数传给 LogWarning → StatusIsUnavailableUntilHttpGameAndTheArchiveDigestAreReady(DigestFails) 失败（失败 1，通过 4）
+- M2 去掉 HttpApiStartupService 的 HostStartTime 构造参数 → Status_started_at_is_when_the_host_started_not_when_status_was_first_asked 失败（Assert.InRange：startedAt 落在启动区间之外）
+- M3 ServerConfiguration 把 AddEnvironmentVariables 挪到 appsettings.{env}.json 之前，并且 M4 GateOptions 不 trim → The_gate_token_comes_from_the_environment_before_the_settings_file 的 SettingsFileAndEnvironment（探针 401 unauthorized）与 SettingsFileWithSurroundingWhitespace（Host 因 token 含空白退出）失败，SettingsFileOnly 通过（失败 2，通过 1）
+
+## dotnet build Server/86JP.Server.slnx --no-incremental
+已成功生成。 0 个警告 / 0 个错误
+
+## 全量：dotnet test Server/86JP.Server.slnx --no-build
+已通过! - 失败:     0，通过:    73，已跳过:     9，总计:    82 - Dfo.Pvf.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   146，已跳过:     0，总计:   146 - Dfo.Server.HttpApi.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   675，已跳过:   360，总计:  1035 - Dfo.Server.Infrastructure.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:    25，已跳过:     0，总计:    25 - DbMigrate.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   189，已跳过:    22，总计:   211 - Dfo.Server.Networking.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:  2081，已跳过:    60，总计:  2141 - Dfo.Server.Protocol.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   457，已跳过:     0，总计:   457 - Dfo.Server.Persistence.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   227，已跳过:    14，总计:   241 - Dfo.Server.Host.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:  5796，已跳过:   594，总计:  6390 - Dfo.Server.Application.Tests.dll (net10.0)
+exit=0
+合计：通过 9669，失败 0，跳过 1059（与 TASK-02 相同，没有新增跳过）。
+用例数变化：HttpApi 145→146（删 bootstrap theory 2 例，加 RetiredLauncherV1RoutesAreNotFound 1 例，传输用例 4→6 例）；Host 220→227（AC-001 6 例，N-2 1 例）。
+
+## grep -rn "api/launcher" Server/
+（无输出，含 bin/obj 二进制在内）
+
+原始输出：C:\Users\Gloria\AppData\Local\Temp\claude\093ab855fc578072\c781df52-7aaf-41e4-88dd-ad5e56281e0c\scratchpad\t03\（red-v1.log、green-v1.log、pre-*.log、mut-*.log、build.log、full-tests.log）

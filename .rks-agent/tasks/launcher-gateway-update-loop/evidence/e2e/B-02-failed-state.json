@@ -1,0 +1,68 @@
+﻿{
+    "view":  "首页",
+    "server":  {
+                   "label":  "服务器正常",
+                   "s":  "ok",
+                   "title":  null
+               },
+    "title":  "更新失败",
+    "meta":  [
+
+             ],
+    "sub":  [
+                {
+                    "text":  "无法删除文件：ImagePacks2/sprite_c.NPK",
+                    "cls":  "bad"
+                }
+            ],
+    "retry":  true,
+    "primary":  {
+                    "text":  "开始游戏",
+                    "disabled":  true
+                },
+    "hint":  "请先在右侧登录",
+    "banner":  null,
+    "menu":  [
+
+             ],
+    "account":  {
+                    "signedIn":  false,
+                    "who":  null,
+                    "whoNote":  null,
+                    "form":  "账号登录",
+                    "loginButton":  {
+                                        "text":  "登录",
+                                        "disabled":  false
+                                    },
+                    "links":  [
+                                  {
+                                      "text":  "注册账号",
+                                      "disabled":  false
+                                  }
+                              ],
+                    "notice":  null,
+                    "error":  [
+
+                              ]
+                },
+    "news":  {
+                 "slides":  [
+                                "活动 本地测试活动进行中，开启轮播"
+                            ],
+                 "tabs":  [
+                              {
+                                  "text":  "公告",
+                                  "selected":  true
+                              },
+                              {
+                                  "text":  "活动",
+                                  "selected":  false
+                              }
+                          ],
+                 "items":  [
+                               "公告本地测试服开放11/09"
+                           ]
+             },
+    "changelog":  null,
+    "settings":  null
+}

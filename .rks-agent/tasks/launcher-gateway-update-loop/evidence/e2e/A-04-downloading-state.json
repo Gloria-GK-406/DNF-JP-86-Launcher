@@ -1,0 +1,71 @@
+﻿{
+    "view":  "首页",
+    "server":  {
+                   "label":  "维护中",
+                   "s":  "warn",
+                   "title":  "服务器维护中"
+               },
+    "title":  "正在下载 1.0.1",
+    "meta":  [
+                 "5.0 MB / 14.7 MB",
+                 "2.1 MB/s",
+                 "剩余 5 秒"
+             ],
+    "sub":  [
+                {
+                    "text":  "Script.pvf",
+                    "cls":  null
+                },
+                {
+                    "text":  "0 / 3 个文件",
+                    "cls":  "mono"
+                }
+            ],
+    "retry":  false,
+    "primary":  {
+                    "text":  "暂停",
+                    "disabled":  false
+                },
+    "hint":  "",
+    "banner":  null,
+    "menu":  [
+
+             ],
+    "account":  {
+                    "signedIn":  true,
+                    "who":  "e2e01",
+                    "whoNote":  "已记住账号和密码",
+                    "form":  null,
+                    "loginButton":  null,
+                    "links":  [
+                                  {
+                                      "text":  "切换账号",
+                                      "disabled":  false
+                                  }
+                              ],
+                    "notice":  null,
+                    "error":  [
+
+                              ]
+                },
+    "news":  {
+                 "slides":  [
+                                "活动 本地测试活动进行中，开启轮播"
+                            ],
+                 "tabs":  [
+                              {
+                                  "text":  "公告",
+                                  "selected":  true
+                              },
+                              {
+                                  "text":  "活动",
+                                  "selected":  false
+                              }
+                          ],
+                 "items":  [
+                               "公告本地测试服开放11/09"
+                           ]
+             },
+    "changelog":  null,
+    "settings":  null
+}

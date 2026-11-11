@@ -1,0 +1,113 @@
+@implements IDisposable
+@inject ILauncherContentFeed Feed
+
+<div class="news">
+    @if (featured.Count > 0)
+    {
+        <div class="carousel glass">
+            @for (var i = 0; i < featured.Count; i++)
+            {
+                var item = featured[i];
+                <div class="slide @(i == slide ? "on" : null)">
+                    <span class="tag">@Format.Kind(item.Kind).Label</span>
+                    <h3>@item.Title</h3>
+                    @if (item.Summary is not null)
+                    {
+                        <p>@item.Summary</p>
+                    }
+                </div>
+            }
+            @if (featured.Count > 1)
+            {
+                <div class="dots">
+                    @for (var i = 0; i < featured.Count; i++)
+                    {
+                        var index = i;
+                        <button class="@(index == slide ? "on" : null)" aria-label="第 @(index + 1) 张" @onclick="() => slide = index"></button>
+                    }
+                </div>
+            }
+        </div>
+    }
+    <div class="feed glass">
+        <div class="tabs" role="tablist">
+            @foreach (var tab in Tabs)
+            {
+                <button role="tab" aria-selected="@(tab == selectedTab ? "true" : "false")" @onclick="() => selectedTab = tab">@tab</button>
+            }
+            <button class="more" @onclick="OnShowAll">全部 ›</button>
+        </div>
+        @{ var visible = Visible().Take(5).ToList(); }
+        @if (failed)
+        {
+            <ul><li class="empty">加载失败 <button class="linkbtn" @onclick="LoadAsync">重试</button></li></ul>
+        }
+        else if (visible.Count == 0)
+        {
+            <ul><li class="empty">@(loaded ? "暂无内容" : "正在加载…")</li></ul>
+        }
+        else
+        {
+            <ul>
+                @foreach (var item in visible)
+                {
+                    var kind = Format.Kind(item.Kind);
+                    <li><span class="k @kind.Css">@kind.Label</span><span title="@item.Title">@item.Title</span><time>@Format.ShortDate(item.Date)</time></li>
+                }
+            </ul>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly string[] Tabs = ["公告", "活动"];
+
+    private IReadOnlyList<NewsItem> items = [];
+    private List<NewsItem> featured = [];
+    private string selectedTab = Tabs[0];
+    private int slide;
+    private bool loaded;
+    private bool failed;
+    private Timer? timer;
+
+    [Parameter]
+    public EventCallback OnShowAll { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        failed = false;
+        loaded = false;
+        var news = await Feed.GetNewsAsync(CancellationToken.None);
+        loaded = true;
+        if (news is null)
+        {
+            failed = true;
+            return;
+        }
+
+        items = news;
+        // 轮播：进行中（网关只返回进行中的活动）且勾选了首页轮播的活动，最多 5 个。
+        featured = items.Where(item => item is { Kind: NewsKind.Event, Featured: true }).Take(5).ToList();
+        slide = 0;
+        timer?.Dispose();
+        timer = null;
+        if (featured.Count > 1)
+        {
+            timer = new Timer(_ => InvokeAsync(() =>
+            {
+                slide = (slide + 1) % featured.Count;
+                StateHasChanged();
+            }), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        }
+    }
+
+    private IEnumerable<NewsItem> Visible() => selectedTab switch
+    {
+        "活动" => items.Where(item => item.Kind == NewsKind.Event),
+        _ => items.Where(item => item.Kind == NewsKind.Notice),
+    };
+
+    public void Dispose() => timer?.Dispose();
+}

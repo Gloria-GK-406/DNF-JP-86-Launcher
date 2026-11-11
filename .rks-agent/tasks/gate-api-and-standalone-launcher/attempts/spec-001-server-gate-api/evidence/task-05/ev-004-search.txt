@@ -1,0 +1,139 @@
+# EV-004：旧路径搜索（AC-010 搜索部分）
+# 工作区：E:/Project/DNF/DNF-JP-86-Server-gate，分支 feature/304-gate-api，HEAD f59643cf0，含 TASK-05 未提交的文档改动
+# 运行时间：2026-11-09T12:15:44+08:00
+
+## 1. 主搜索（排除清单 = Spec EV-004）
+$ git grep -n "api/launcher" -- . ':!Document/tasks' ':!Document/Verification' ':!Document/deployments' ':!Document/outputs' ':!.rks-agent' ':!protocol' ':!Document/*-Deployment-*.md'
+[exit=1，无输出：结果为空]
+
+## 1b. 同一范围含未跟踪文件（--untracked）
+[exit=1]
+
+排除清单（与 Spec EV-004 逐项一致）：
+- Document/tasks/
+- Document/Verification/
+- Document/deployments/
+- Document/outputs/
+- .rks-agent/
+- protocol/
+- Document/*-Deployment-*.md
+
+## 2. 测试中拼出旧前缀的两处（TASK-03 快审 N-1）
+$ git grep -n "RetiredPrefix" -- Server
+Server/tests/Dfo.Server.Host.Tests/LauncherHttpHostStartupTests.cs:16:    private static readonly string RetiredPrefix = string.Join('/', "", "api", "launcher", "v1");
+Server/tests/Dfo.Server.Host.Tests/LauncherHttpHostStartupTests.cs:132:            using (var bootstrap = await client.GetAsync(RetiredPrefix + "/bootstrap", timeout.Token))
+Server/tests/Dfo.Server.Host.Tests/LauncherHttpHostStartupTests.cs:136:                using var retired = await GateProbe.PostEmptyAsync(client, RetiredPrefix + path, timeout.Token);
+Server/tests/Dfo.Server.HttpApi.Tests/HttpApiPipelineTests.cs:27:    private static readonly string RetiredPrefix = string.Join('/', "", "api", "launcher", "v1");
+Server/tests/Dfo.Server.HttpApi.Tests/HttpApiPipelineTests.cs:40:                using var response = await harness.SendAsync(method, RetiredPrefix + path, Credentials,
+
+两处 RetiredPrefix 定义：
+- Server/tests/Dfo.Server.HttpApi.Tests/HttpApiPipelineTests.cs:27 —— 用例 RetiredLauncherV1RoutesAreNotFound 用它断言三个 v1 路径带或不带 token 都返回 404、不读请求体、不调 CMD。
+- Server/tests/Dfo.Server.Host.Tests/LauncherHttpHostStartupTests.cs:16 —— 真实 Host 用例断言三个 v1 路径带 token 也返回 404。
+二者都是证明 v1 已删除的反例断言，不是旧接口的调用方；前缀在运行时用 string.Join 拼出，源码中不含该字面量。
+
+## 3. 被排除范围内引用旧路径的文件
+$ git grep -l "api/launcher" -- Document/tasks Document/Verification Document/deployments Document/outputs .rks-agent protocol 'Document/*-Deployment-*.md'
+共 86 个文件；按目录：
+     60 .rks-agent/tasks
+      1 Document/SealedTreasure-Deployment-20261019.md
+      4 Document/Verification
+      1 Document/deployments
+     20 Document/tasks
+
+其中脚本（.ps1/.py/.sh/.bat/.cmd/.cs）：
+.rks-agent/tasks/party-directory-completion/attempts/spec-003-native-party-directory-runtime/evidence/runtime/start_directory_runtime.ps1
+Document/tasks/circus/launch_probe_client.ps1
+Document/tasks/giant-dragon/Smoke.ps1
+Document/tasks/giant-dragon/Start-TestHost.ps1
+Document/tasks/gm-web-admin/attempts/spec-001-project-foundation/verification/static-smoke.py
+Document/tasks/usage-quota-direct-events-20261010/deploy.ps1
+
+逐个判定见 historical-scripts.md。
+
+## 4. 完整文件清单
+.rks-agent/tasks/dungeon-run-party-roster/verification/logs/full-test-pvf.log
+.rks-agent/tasks/party-directory-completion/attempts/spec-003-native-party-directory-runtime/evidence/runtime/start_directory_runtime.ps1
+.rks-agent/tasks/party-mode-rules/attempts/spec-001-party-settings-foundation/evidence/task04/verification-return-flag/full-rerun/Gloria_家庭台式机_2026-09-12_13_10_46_net10.0.trx
+.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/evidence/task-29-inspection/ledger-round-01/migration-ledger.md
+.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/evidence/task-29-inspection/source-before/.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/migration-ledger.md
+.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/evidence/task-31-inspection/before-source/.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/migration-ledger.md
+.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/evidence/task-31-inspection/rework-r2/r1-migration-ledger.md
+.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/evidence/task-31-inspection/rework-r3/r2-migration-ledger.md
+.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/migration-baseline.json
+.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/migration-ledger.json
+.rks-agent/tasks/serial-gameplay-executor/attempts/spec-002-protocol-level-cmd/verification/migration-ledger.md
+.rks-agent/tasks/serial-gameplay-executor/reviews/task-31-result-review.md
+.rks-agent/tasks/serial-gameplay-executor/tasks/TASK-01.md
+.rks-agent/tasks/serial-gameplay-executor/tasks/TASK-14.md
+.rks-agent/tasks/serial-gameplay-executor/tasks/TASK-16.md
+.rks-agent/tasks/serial-gameplay-executor/tasks/TASK-20.md
+.rks-agent/tasks/serial-gameplay-executor/tasks/TASK-31.md
+.rks-agent/tasks/serial-gameplay-executor/tasks/TASK-32.md
+.rks-agent/tasks/serial-gameplay-executor/verification/entry-reconciliation.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/README.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m1-A-debug-1.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m1-A-debug-2.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m1-B-debug-1.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m1-B-debug-2.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m1-summary.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m2-A-debug-1.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m2-A-debug-2.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m2-A-f256-debug.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m2-B-debug-1.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m2-B-debug-2.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m2-B-f256-debug.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m2-summary.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m3-A-debug-1.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m3-A-debug-2.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m3-A-f256-debug.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m3-B-debug-1.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m3-B-debug-2.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m3-B-f256-debug.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/m3-summary.md
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m1-A-debug-1.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m1-A-debug-2.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m1-B-debug-1.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m1-B-debug-2.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m2-A-debug-1.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m2-A-debug-2.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m2-A-f256-debug.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m2-B-debug-1.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m2-B-debug-2.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m2-B-f256-debug.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m3-A-debug-1.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m3-A-debug-2.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m3-A-f256-debug.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m3-B-debug-1.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m3-B-debug-2.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/measurement/raw/m3-B-f256-debug.summary.json
+.rks-agent/tasks/serial-gameplay-executor/verification/t009-logs-and-cases.md
+.rks-agent/tasks/story-party-dungeon/verification/completion-evidence.md
+.rks-agent/tasks/town-party-lifecycle/evidence/full-test/Gloria_家庭台式机_2026-09-11_15_35_20_net10.0.trx
+.rks-agent/tasks/town-party-lifecycle/verification/postmerge-final-20260912/Dfo.Server.LauncherApi.Tests.trx
+.rks-agent/tasks/town-party-lifecycle/verification/premerge-20260912/Dfo.Server.LauncherApi.Tests.trx
+Document/SealedTreasure-Deployment-20261019.md
+Document/Verification/2026-09-19-party-leadership-removal-deployment.md
+Document/Verification/GameSessionEndpointRefactor-20260914/deployment-20260915.yaml
+Document/Verification/GameSessionEndpointRefactor-20260914/noti-000b-port-order-deployment-20260915.yaml
+Document/Verification/SetUdpEndpointMtu512-20260915/verification.yaml
+Document/deployments/effects-pvf-acceptance-20261001.md
+Document/tasks/circus/launch_probe_client.ps1
+Document/tasks/epic-book-pickup/verification/composition-unsandboxed.trx
+Document/tasks/equipment-instance-refactor/reviews/change-review-field-fix.md
+Document/tasks/equipment-instance-refactor/verification/automated-and-deployment.md
+Document/tasks/equipment-upgrade-tickets/verification/deployment.md
+Document/tasks/equipment-upgrade-tickets/verification/final-Dfo.Server.Host.trx
+Document/tasks/equipment-upgrade-tickets/verification/final-Dfo.Server.HttpApi.trx
+Document/tasks/giant-dragon/Smoke.ps1
+Document/tasks/giant-dragon/Start-TestHost.ps1
+Document/tasks/gm-web-admin/attempts/spec-001-project-foundation/verification/static-smoke.py
+Document/tasks/item-effects-unification/verification/TASK-011-host.diag.txt
+Document/tasks/item-effects-unification/verification/TASK-011-host.trx
+Document/tasks/item-effects-unification/verification/TASK-011-host.txt
+Document/tasks/item-effects-unification/verification/TASK-011-httpapi.diag.host.26-10-01_16-04-34_41294_5.txt
+Document/tasks/item-effects-unification/verification/TASK-011-httpapi.diag.txt
+Document/tasks/item-effects-unification/verification/TASK-011-httpapi.trx
+Document/tasks/item-effects-unification/verification/TASK-011-httpapi.txt
+Document/tasks/pvf-typed-schema/verification/final-Dfo.Server.Host.trx
+Document/tasks/pvf-typed-schema/verification/final-Dfo.Server.HttpApi.trx
+Document/tasks/usage-quota-direct-events-20261010/deploy.ps1

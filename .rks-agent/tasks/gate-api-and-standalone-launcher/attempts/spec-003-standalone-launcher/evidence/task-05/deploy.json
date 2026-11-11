@@ -1,0 +1,38 @@
+{
+    "oldLauncherSource":  "E:\\Project\\DNF\\DNFClient-OneKey",
+    "oldFilesListed":  400,
+    "oldFilesPlaced":  400,
+    "oldCultureDirectories":  [
+                                  "cs",
+                                  "de",
+                                  "es",
+                                  "fr",
+                                  "it",
+                                  "ja",
+                                  "ko",
+                                  "pl",
+                                  "pt-BR",
+                                  "ru",
+                                  "tr",
+                                  "zh-Hans",
+                                  "zh-Hant"
+                              ],
+    "deleteScript":  "Document/StandaloneLauncher.md 第 6 节步骤 2 的脚本（原文执行）",
+    "cultureDirectoriesLeft":  [
+
+                               ],
+    "deleteListCount":  400,
+    "removed":  400,
+    "newFiles":  450,
+    "robocopyExit":  3,
+    "oldOnlyFiles":  [
+                         "Dfo.Launcher.exe",
+                         "Dfo.Launcher.deps.json",
+                         "Dfo.Launcher.runtimeconfig.json",
+                         "Dfo.Launcher.pdb",
+                         "Dfo.Launcher.dll"
+                     ],
+    "oldOnlyLeft":  [
+
+                    ]
+}

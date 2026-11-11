@@ -1,0 +1,8 @@
+﻿9.0.0 '../evil.txt' preview=200 valid=False code=invalid_manifest msgHasPath=True | add=400 code=invalid_manifest | msg=files[10] 的路径“../evil.txt”越界或不合法（必须是以 / 分隔的相对路径，不能含 \、:、非法文件名字符、空段、. 或 ..）。
+9.0.1 '/abs.txt' preview=200 valid=False code=invalid_manifest msgHasPath=True | add=400 code=invalid_manifest | msg=files[10] 的路径“/abs.txt”越界或不合法（必须是以 / 分隔的相对路径，不能含 \、:、非法文件名字符、空段、. 或 ..）。
+9.0.2 'C:/evil.txt' preview=200 valid=False code=invalid_manifest msgHasPath=True | add=400 code=invalid_manifest | msg=files[10] 的路径“C:/evil.txt”越界或不合法（必须是以 / 分隔的相对路径，不能含 \、:、非法文件名字符、空段、. 或 ..）。
+9.0.3 'Launcher.ini' preview=200 valid=False code=invalid_manifest msgHasPath=True | add=400 code=invalid_manifest | msg=files[10] 的路径“Launcher.ini”属于启动器自己的区域（.dnfupdate/、launcher/、DfoLauncher.exe、Launcher.ini、Launcher.settings.json、Launcher.preferences.json），版本文件不能列出。
+9.0.4 'launcher/app-9.0.0/x.dll' preview=200 valid=False code=invalid_manifest msgHasPath=True | add=400 code=invalid_manifest | msg=files[10] 的路径“launcher/app-9.0.0/x.dll”属于启动器自己的区域（.dnfupdate/、launcher/、DfoLauncher.exe、Launcher.ini、Launcher.settings.json、Launcher.preferences.json），版本文件不能列出。
+9.0.5 'CON.txt' preview=200 valid=False code=invalid_manifest msgHasPath=True | add=400 code=invalid_manifest | msg=files[10] 的路径“CON.txt”越界或不合法（必须是以 / 分隔的相对路径，不能含 \、:、非法文件名字符、空段、. 或 ..）。
+content=1.0.2
+cdn new=0

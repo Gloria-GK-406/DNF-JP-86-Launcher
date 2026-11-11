@@ -1,0 +1,21 @@
+@inherits ShellComponent
+
+<header class="top">
+    <div class="logo"><b>DNF</b></div>
+    <div class="spacer"></div>
+    <div class="srv" data-s="@ServerCss" title="@Shell.ServerMessage"><i></i><span>@Shell.ServerLabel</span></div>
+    <div class="caps">
+        <button aria-label="最小化" @onclick="Shell.MinimizeWindow">—</button>
+        <button class="close" aria-label="关闭" @onclick="Shell.CloseWindow">✕</button>
+    </div>
+</header>
+
+@code {
+    private string ServerCss => Shell.Server switch
+    {
+        ServerState.Ready => "ok",
+        ServerState.Checking => "check",
+        ServerState.TokenRejected or ServerState.ConfigError or ServerState.InvalidResponse => "bad",
+        _ => "warn",
+    };
+}

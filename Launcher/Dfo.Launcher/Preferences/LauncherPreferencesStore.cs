@@ -19,9 +19,8 @@ public sealed class JsonLauncherPreferencesStore(string path) : ILauncherPrefere
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public static string DefaultPath => Path.Combine(
-        AppContext.BaseDirectory,
-        "Launcher.preferences.json");
+    /// <summary>The real launcher keeps this file in the game directory, not in a versioned <c>launcher/app-&lt;v&gt;/</c> directory.</summary>
+    public const string FileName = "Launcher.preferences.json";
 
     public async ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken)
     {

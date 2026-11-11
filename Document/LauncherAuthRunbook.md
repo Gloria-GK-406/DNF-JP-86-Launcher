@@ -1,5 +1,7 @@
 # 启动器认证发布与联调手册
 
+> **已失效（2026-11-09）**：本手册对应旧版 WPF 启动器与服务端旧的 v1 登录接口（`/api/launcher/v1/*`），该接口已在服务端 #304 中删除，仅作历史参考。现行约定见 `GameServer-Interface.md`。
+
 本文说明如何发布 `Dfo.Server.Host` 与 .NET 10 WPF 启动器、配置三类独立的公共端点，
 以及如何在本机完成一次不启动真实游戏的 loopback 验证。第一版只支持单一登录服；生产域名、
 证书签发、自动更新和公网部署不在本次交付范围内。
@@ -12,7 +14,8 @@
 - 启动器不会跟随 HTTP 3xx；应把 `BaseUrl` 直接配置为最终 HTTPS/loopback origin。这样 POST body 中的
   密码不会被重定向到第二个地址。
 - 当前原型在勾选“保存账号和密码”并成功登录后，会把 `loginId`、`password` 与 `remember` 明文保存到
-  `%LOCALAPPDATA%\DfoLauncher\preferences.json`；取消勾选并成功登录会清空已保存值。该文件应按敏感信息
+  启动器目录下的 `Launcher.preferences.json`（2026-11-08 更正：双开支持提交 1757529 起已不在
+  `%LOCALAPPDATA%\DfoLauncher\preferences.json`）；取消勾选并成功登录会清空已保存值。该文件应按敏感信息
   处理，不得提交、共享或写入日志。正式发布前必须改为 Windows 凭据保护方案。服务端只持久化账号、
   版本化密码记录和游戏数据；临时登录凭据不进入 SQLite。
 - HTTP 请求里的 `loginId` 是持久账号名。登录成功响应里的 `mId` 是每次重新生成的 6 位数字会话标识，
@@ -135,11 +138,7 @@ Kestrel 实际收到的 `Request.IsHttps` 和 TCP 对端是否 loopback，因此
    dotnet Dfo.Server.Host.dll
    ```
 
-3. 在另一个 PowerShell 验证 bootstrap；成功结果应包含 `apiVersion = 1`、`status = ready`：
-
-   ```powershell
-   Invoke-RestMethod http://127.0.0.1:8080/api/launcher/v1/bootstrap
-   ```
+3. （原为验证 bootstrap；旧 v1 的 bootstrap 接口已删除，本步骤不再适用。）
 
 4. 把示例复制为 Launcher 发布目录中的 `Launcher.ini`，保持同一 loopback BaseUrl，然后启动
    `Dfo.Launcher.exe`。界面应先显示检查状态，再进入登录/注册表单。用注册页创建新账号后回到登录页；

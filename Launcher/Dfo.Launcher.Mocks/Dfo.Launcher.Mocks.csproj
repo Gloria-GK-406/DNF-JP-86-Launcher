@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- mock 游戏服务端与 mock CDN：测试进程内托管，也可独立运行（见 Program.cs）。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Dfo.Launcher.Mocks</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Dfo.Launcher.Contracts\Dfo.Launcher.Contracts.csproj" />
+    <!-- 只为先构建出假 DNF.exe：不引用其程序集、不复制其输出、不向引用本项目的项目传递。 -->
+    <ProjectReference Include="..\Dfo.Launcher.FakeGame\Dfo.Launcher.FakeGame.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"
+                      Private="false" />
+  </ItemGroup>
+
+  <!-- 把假游戏的实际输出路径写进程序集元数据，供 FakeGameLocator 读取，不靠猜 bin 目录结构。 -->
+  <Target Name="EmbedFakeGameTargetPath" BeforeTargets="GetAssemblyAttributes">
+    <MSBuild Projects="..\Dfo.Launcher.FakeGame\Dfo.Launcher.FakeGame.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained">
+      <Output TaskParameter="TargetOutputs" ItemName="_FakeGameTargetPath" />
+    </MSBuild>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>FakeGameTargetPath</_Parameter1>
+        <_Parameter2>@(_FakeGameTargetPath->'%(FullPath)')</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+</Project>

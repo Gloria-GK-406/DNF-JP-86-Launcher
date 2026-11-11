@@ -1,0 +1,18 @@
+﻿[
+    {
+        "path":  "/api/launcher/v1/register",
+        "loginId":  "e2e01",
+        "forwardedFor":  "127.0.0.1",
+        "authorizationValid":  true,
+        "statusCode":  201,
+        "receivedAt":  "2026-11-08T21:37:33.3379365+00:00"
+    },
+    {
+        "path":  "/api/launcher/v1/login",
+        "loginId":  "e2e01",
+        "forwardedFor":  "127.0.0.1",
+        "authorizationValid":  true,
+        "statusCode":  200,
+        "receivedAt":  "2026-11-08T21:37:54.7450457+00:00"
+    }
+]

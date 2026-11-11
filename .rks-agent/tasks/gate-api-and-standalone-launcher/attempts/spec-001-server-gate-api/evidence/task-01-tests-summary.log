@@ -1,0 +1,10 @@
+# TASK-01 全量测试摘要（dotnet test Server/86JP.Server.slnx，服务端 8ccb5019b 提交前工作区）
+已通过! - 失败:     0，通过:    73，已跳过:     9，总计:    82，持续时间: 126 ms - Dfo.Pvf.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   117，已跳过:     0，总计:   117，持续时间: 560 ms - Dfo.Server.HttpApi.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   675，已跳过:   360，总计:  1035，持续时间: 957 ms - Dfo.Server.Infrastructure.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:    25，已跳过:     0，总计:    25，持续时间: 6 s - DbMigrate.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   189，已跳过:    22，总计:   211，持续时间: 12 s - Dfo.Server.Networking.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:  2081，已跳过:    60，总计:  2141，持续时间: 10 s - Dfo.Server.Protocol.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   457，已跳过:     0，总计:   457，持续时间: 42 s - Dfo.Server.Persistence.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   216，已跳过:    13，总计:   229，持续时间: 43 s - Dfo.Server.Host.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:  5796，已跳过:   594，总计:  6390，持续时间: 46 s - Dfo.Server.Application.Tests.dll (net10.0)

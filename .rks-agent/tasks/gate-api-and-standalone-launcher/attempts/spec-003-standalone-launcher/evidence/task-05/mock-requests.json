@@ -1,0 +1,1 @@
+[{"path":"/api/gate/v1/register","loginId":"e2ec8ef58","forwardedFor":null,"authorizationValid":true,"statusCode":201,"receivedAt":"2026-11-09T07:11:54.3623878+00:00"},{"path":"/api/gate/v1/login","loginId":"e2ec8ef58","forwardedFor":null,"authorizationValid":true,"statusCode":200,"receivedAt":"2026-11-09T07:11:57.0038099+00:00"}]

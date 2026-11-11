@@ -1,0 +1,3 @@
+entry: isolated host, database and gate session
+accept: isolated host, database and gate session
+WireSmoke failed: Command '['C:\\Users\\Gloria\\AppData\\Local\\Programs\\Python\\Python311\\python.exe', 'E:\\Project\\DNF\\DNF-JP-86-Server-gate\\Tool\\WireSmoke\\questprobe.py', '--port', '14305']' returned non-zero exit status 1.

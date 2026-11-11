@@ -1,0 +1,57 @@
+@inherits ShellComponent
+
+<div class="win">
+    <TopBar View="view" ViewChanged="v => view = v" />
+
+    @if (Shell.SelfUpdateBlocks)
+    {
+        var update = Shell.SelfUpdate;
+        <div class="banner" role="status">
+            @switch (update.State)
+            {
+                case LauncherSelfUpdateState.ReadyToRestart when Shell.SelfUpdateRestartFailed:
+                    <span>启动器 <span class="ver">@update.TargetVersion</span> 已就绪，请手动重新打开启动器</span>
+                    break;
+                case LauncherSelfUpdateState.ReadyToRestart:
+                    <span>启动器 <span class="ver">@update.TargetVersion</span> 已就绪</span>
+                    <button class="act" @onclick="Shell.RestartLauncher">立即重启</button>
+                    break;
+                case LauncherSelfUpdateState.Failed:
+                    <span>@update.Message</span>
+                    <button class="act" @onclick="() => Shell.RetrySelfUpdateAsync()">重试</button>
+                    break;
+                default:
+                    <span>正在下载启动器 <span class="ver">@update.TargetVersion</span></span>
+                    @if (update.Download is { TotalBytes: > 0 } download)
+                    {
+                        <span class="ver">@Format.Megabytes(download.DownloadedBytes) / @Format.Megabytes(download.TotalBytes)</span>
+                    }
+                    break;
+            }
+        </div>
+    }
+
+    @switch (view)
+    {
+        case LauncherView.Changelog:
+            <ChangelogView />
+            break;
+        case LauncherView.Settings:
+            <SettingsView />
+            break;
+        default:
+            <section class="home">
+                <NewsPanel OnShowAll="() => view = LauncherView.Changelog" />
+                <AccountCard />
+            </section>
+            break;
+    }
+
+    <ActionBar OnShowChangelog="() => view = LauncherView.Changelog" />
+</div>
+
+@code {
+    private LauncherView view = LauncherView.Home;
+
+    protected override Task OnInitializedAsync() => Shell.InitializeAsync();
+}

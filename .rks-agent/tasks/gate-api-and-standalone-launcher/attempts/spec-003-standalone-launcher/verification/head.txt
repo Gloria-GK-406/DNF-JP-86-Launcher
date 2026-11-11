@@ -1,0 +1,3 @@
+8d14404aafae3cc4434d64fe29bbf6259b95c6d0
+ M .rks-agent/tasks/gate-api-and-standalone-launcher/attempts/spec-003-standalone-launcher/reviews/change-review.md
+?? .rks-agent/tasks/gate-api-and-standalone-launcher/attempts/spec-003-standalone-launcher/verification/

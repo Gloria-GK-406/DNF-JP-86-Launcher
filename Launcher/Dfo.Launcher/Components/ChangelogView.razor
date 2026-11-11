@@ -1,0 +1,65 @@
+@inject ILauncherContentFeed Feed
+
+<section class="sheet log">
+    @if (!loaded)
+    {
+        <div class="empty">正在加载…</div>
+    }
+    else if (failed)
+    {
+        <div class="empty">加载失败<button class="linkbtn" @onclick="LoadAsync">重试</button></div>
+    }
+    else if (entries.Count == 0)
+    {
+        <div class="empty">暂无更新日志</div>
+    }
+    else
+    {
+        <div class="vers" role="tablist" aria-label="版本">
+            @for (var i = 0; i < entries.Count; i++)
+            {
+                var index = i;
+                var entry = entries[i];
+                var kind = Format.Kind(entry.Kind);
+                <button role="tab" aria-selected="@(index == selected ? "true" : "false")" @onclick="() => selected = index">
+                    <b>@entry.Version</b><span class="chip @kind.Css">@kind.Label</span>
+                    <small>@Format.LongDate(entry.Date)</small>
+                </button>
+            }
+        </div>
+        var current = entries[selected];
+        var currentKind = Format.Kind(current.Kind);
+        <article class="detail">
+            <h2>@current.Version</h2>
+            <div class="dm"><span class="chip @currentKind.Css">@currentKind.Label</span><span>@Format.LongDate(current.Date)</span></div>
+            @* 运营填写的纯文本：按文本节点输出（不解析 HTML），换行与空行由 white-space 保留。 *@
+            <div class="notes">@current.Notes</div>
+        </article>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<ChangelogItem> entries = [];
+    private int selected;
+    private bool loaded;
+    private bool failed;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loaded = false;
+        failed = false;
+        var result = await Feed.GetChangelogAsync(CancellationToken.None);
+        loaded = true;
+        if (result is null)
+        {
+            failed = true;
+            return;
+        }
+
+        // 网关已按新的在前排序，保持原顺序。
+        entries = result;
+        selected = 0;
+    }
+}

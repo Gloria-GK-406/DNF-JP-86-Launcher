@@ -1,0 +1,65 @@
+﻿{
+    "view":  "首页",
+    "server":  {
+                   "label":  "服务器正常",
+                   "s":  "ok",
+                   "title":  null
+               },
+    "title":  "无法检查更新",
+    "meta":  [
+
+             ],
+    "sub":  [
+                {
+                    "text":  "files[10] 的路径“../evil.txt”越界或不合法（必须是以 / 分隔的相对路径，不能含 \\、:、非法文件名字符、空段、. 或 ..）。",
+                    "cls":  "bad"
+                }
+            ],
+    "retry":  true,
+    "primary":  {
+                    "text":  "开始游戏",
+                    "disabled":  true
+                },
+    "hint":  "",
+    "banner":  null,
+    "menu":  [
+
+             ],
+    "account":  {
+                    "signedIn":  true,
+                    "who":  "e2e01",
+                    "whoNote":  "已记住账号和密码",
+                    "form":  null,
+                    "loginButton":  null,
+                    "links":  [
+                                  {
+                                      "text":  "切换账号",
+                                      "disabled":  false
+                                  }
+                              ],
+                    "notice":  null,
+                    "error":  [
+
+                              ]
+                },
+    "news":  {
+                 "slides":  [
+                                "活动 本地测试活动进行中，开启轮播"
+                            ],
+                 "tabs":  [
+                              {
+                                  "text":  "公告",
+                                  "selected":  true
+                              },
+                              {
+                                  "text":  "活动",
+                                  "selected":  false
+                              }
+                          ],
+                 "items":  [
+                               "公告本地测试服开放11/09"
+                           ]
+             },
+    "changelog":  null,
+    "settings":  null
+}

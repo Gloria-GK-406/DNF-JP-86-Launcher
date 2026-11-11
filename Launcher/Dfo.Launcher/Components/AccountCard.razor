@@ -1,0 +1,98 @@
+@inherits ShellComponent
+
+<aside class="acct glass">
+    @if (Shell.IsSignedIn)
+    {
+        <div class="who">
+            <div class="ava">@Initial</div>
+            <div>
+                <b title="@Shell.LoginId">@Shell.LoginId</b>
+                <small>@(Shell.Remember ? "已记住账号和密码" : "仅本次登录有效")</small>
+            </div>
+        </div>
+        <div class="acct-foot">
+            <button class="linkbtn" disabled="@(!Shell.CanSwitchAccount)" @onclick="() => Shell.SwitchAccountAsync()">切换账号</button>
+        </div>
+    }
+    else if (Shell.Form == AccountForm.Register)
+    {
+        <form @onsubmit="Register">
+            <h2>注册账号</h2>
+            <label for="reg-id">账号</label>
+            <input id="reg-id" type="text" autocomplete="off" maxlength="64" @bind="loginInput" @bind:event="oninput" />
+            <label for="reg-pwd">密码</label>
+            <input id="reg-pwd" type="password" autocomplete="new-password" maxlength="128" @bind="passwordInput" @bind:event="oninput" />
+            <label for="reg-pwd2">确认密码</label>
+            <input id="reg-pwd2" type="password" autocomplete="new-password" maxlength="128" @bind="confirmInput" @bind:event="oninput" />
+            <Messages />
+            <button class="login" type="submit" disabled="@(!Shell.CanRegister)">@(Shell.IsAccountBusy ? "正在注册…" : "注册")</button>
+            <div class="row"><span></span><button type="button" class="linkbtn" disabled="@Shell.IsAccountBusy" @onclick="Shell.ShowLogin">返回登录</button></div>
+        </form>
+    }
+    else
+    {
+        <form @onsubmit="SignIn">
+            <h2>账号登录</h2>
+            <label for="uid">账号</label>
+            <input id="uid" type="text" autocomplete="username" maxlength="64" @bind="loginInput" @bind:event="oninput" />
+            <label for="pwd">密码</label>
+            <input id="pwd" type="password" autocomplete="current-password" maxlength="128" @bind="passwordInput" @bind:event="oninput" />
+            <div class="row">
+                <label><input type="checkbox" @bind="remember" /> 记住账号和密码</label>
+                @if (Shell.RegistrationEnabled)
+                {
+                    <button type="button" class="linkbtn" disabled="@(!Shell.CanRegister)" @onclick="Shell.ShowRegister">注册账号</button>
+                }
+            </div>
+            <Messages />
+            <button class="login" type="submit" disabled="@(!Shell.CanSignIn)">登录</button>
+        </form>
+    }
+</aside>
+
+@code {
+    private string loginInput = string.Empty;
+    private string passwordInput = string.Empty;
+    private string confirmInput = string.Empty;
+    private bool remember;
+    private (bool SignedIn, AccountForm Form) shown;
+
+    private string Initial => Shell.LoginId.Length > 0 ? Shell.LoginId[..1].ToUpperInvariant() : "?";
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        ResetInputs();
+    }
+
+    protected override void OnShellChanged()
+    {
+        // A different card (signed in / login / register) starts from the shell's values again.
+        if (shown != (Shell.IsSignedIn, Shell.Form))
+        {
+            ResetInputs();
+        }
+    }
+
+    private void ResetInputs()
+    {
+        shown = (Shell.IsSignedIn, Shell.Form);
+        loginInput = Shell.LoginId;
+        passwordInput = string.Empty;
+        confirmInput = string.Empty;
+        remember = Shell.Remember;
+    }
+
+    private void SignIn()
+    {
+        Shell.SignIn(loginInput, passwordInput, remember);
+        passwordInput = string.Empty;
+    }
+
+    private async Task Register()
+    {
+        await Shell.RegisterAsync(loginInput, passwordInput, confirmInput);
+        passwordInput = string.Empty;
+        confirmInput = string.Empty;
+    }
+}
