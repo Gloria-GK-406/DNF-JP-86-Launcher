@@ -16,6 +16,8 @@ public static class AuditActions
     public const string EventDelete = "event.delete";
     public const string ContentAdd = "content.add";
     public const string LauncherAdd = "launcher.add";
+    public const string CosAdd = "cos.add";
+    public const string CosReplace = "cos.replace";
 }
 
 /// <summary>操作记录的一页，新的在前。</summary>

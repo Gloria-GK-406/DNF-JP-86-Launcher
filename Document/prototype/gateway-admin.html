@@ -316,15 +316,15 @@ dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
     { id: 4, title: '万圣节南瓜收集', summary: '活动已结束，奖励已通过邮件发放。', start: '2026-10-25T00:00', end: '2026-11-01T06:00', featured: false },
   ];
   const versions = [
-    { v: '0.2.13', at: '11/01 11:20', by: 'gloria', files: 2311, size: '6.80 GB', cdn: 'https://cdn.example.com/stable/', pvf: 'ab12…77c3', sig: 'ed25519 ✓', notes: '【新增】\n掉落活动支持按地下城配置抽取倍率。\n\n【修复】\n- 循环任务中队员无法绑定任务进度\n- 队长离开后队伍成员状态未刷新' },
-    { v: '0.2.12', at: '10/25 10:30', by: 'ops-mika', files: 2311, size: '6.79 GB', cdn: 'https://cdn.example.com/stable/', pvf: '3e90…a51c', sig: 'ed25519 ✓', notes: '日常刷新时间统一为 06:00。\n修复遗忘之地时限结束后未正确退出的问题。' },
-    { v: '0.2.11-c', at: '10/18 09:50', by: 'gloria', files: 2305, size: '6.71 GB', cdn: 'https://cdn.example.com/stable/', pvf: '61dd…0b42', sig: 'ed25519 ✓', notes: '替换部分界面贴图（NPK 6 个）。' },
+    { v: '0.2.13', at: '11/01 11:20', by: 'gloria', files: 2311, size: '6.80 GB', cdn: 'https://dnf-1250000000.cos.ap-beijing.myqcloud.com/0.2.13/', pvf: 'ab12…77c3', sig: 'ed25519 ✓', notes: '【新增】\n掉落活动支持按地下城配置抽取倍率。\n\n【修复】\n- 循环任务中队员无法绑定任务进度\n- 队长离开后队伍成员状态未刷新' },
+    { v: '0.2.12', at: '10/25 10:30', by: 'ops-mika', files: 2311, size: '6.79 GB', cdn: 'https://dnf-1250000000.cos.ap-beijing.myqcloud.com/0.2.12/', pvf: '3e90…a51c', sig: 'ed25519 ✓', notes: '日常刷新时间统一为 06:00。\n修复遗忘之地时限结束后未正确退出的问题。' },
+    { v: '0.2.11-c', at: '10/18 09:50', by: 'gloria', files: 2305, size: '6.71 GB', cdn: 'https://dnf-1250000000.cos.ap-beijing.myqcloud.com/0.2.11-c/', pvf: '61dd…0b42', sig: 'ed25519 ✓', notes: '替换部分界面贴图（NPK 6 个）。' },
   ];
   const launchers = [
     { v: '1.4.0', at: '11/06 09:58', by: 'gloria', url: 'https://cdn.example.com/launcher/Dfo.Launcher-1.4.0-win-x64.zip', size: '38.2 MB', notes: '全新界面；支持启动器自更新与游戏内容热更新。' },
     { v: '1.3.2', at: '10/12 14:20', by: 'gloria', url: 'https://cdn.example.com/launcher/Dfo.Launcher-1.3.2-win-x64.zip', size: '21.4 MB', notes: '修复登录票据过期后无法重试的问题。' },
   ];
-  const SAMPLE_CONTENT = { v: '0.2.14', files: 2316, size: '6.84 GB', cdn: 'https://cdn.example.com/stable/', pvf: '9c41…e07a', sig: 'ed25519 ✓', added: 37, addedSize: '412.6 MB', unused: 12, unusedSize: '84.0 MB' };
+  const SAMPLE_CONTENT = { v: '0.2.14', files: 2316, size: '6.84 GB', cdn: 'https://dnf-1250000000.cos.ap-beijing.myqcloud.com/0.2.14/', pvf: '9c41…e07a', sig: 'ed25519 ✓', added: 37, addedSize: '412.6 MB', unused: 12, unusedSize: '84.0 MB' };
   const SAMPLE_LAUNCHER = { v: '1.4.1', url: 'https://cdn.example.com/launcher/Dfo.Launcher-1.4.1-win-x64.zip', size: '38.4 MB', sha: '4f0a…9d21', sig: 'ed25519 ✓' };
   const server = { addr: '10.0.0.12:8090', token: 'gw_live_••••••••3f9a', name: '正式服', version: '0.2.6', boundAt: '10/20 16:12' };
   const audit = [
@@ -335,7 +335,7 @@ dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
     ['11/01 11:02', 'gloria', '切换为开放', ''],
     ['11/01 10:00', 'gloria', '切换为维护', ''],
   ];
-  const S = { scene: 'normal', page: 'home', flow: null, relTab: 'content', relSel: '0.2.13', maint: false };
+  const S = { scene: 'normal', page: 'home', flow: null, relTab: 'content', relSel: '0.2.13', maint: false, cos: null };
   const sc = () => S.scene;
   const bound = () => sc() !== 'unbound';
   // 服务端健康状况：健康 = 状态接口正常返回且内容合法；无效 = 能连上但返回不合法（token 失效、内容不符合约定）；失联 = 连不上或超时。
@@ -521,13 +521,13 @@ dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
     if (!list.some(x => x.v === S.relSel)) S.relSel = list[0].v;
     const sel = list.find(x => x.v === S.relSel);
     const table = isContent
-      ? `<table class="ledger"><thead><tr><th>版本</th><th>状态</th><th>文件</th><th>CDN 地址</th><th>添加</th></tr></thead><tbody>
-          ${versions.map((r, i) => `<tr class="clickable ${r.v === S.relSel ? 'sel' : ''} ${i ? 'dimrow' : ''}" data-rsel="${r.v}"><td class="mono">${r.v}</td><td>${i ? '<span class="chip">历史</span>' : '<span class="chip ok">当前有效</span>'}</td><td class="small nw">${r.files} · ${r.size}</td><td class="mono small nw">${r.cdn.replace('https://', '')}</td><td class="small faint nw">${r.at}</td></tr>`).join('')}</tbody></table>`
+      ? `<table class="ledger"><thead><tr><th>版本</th><th>状态</th><th>文件</th><th>对象地址</th><th>添加</th></tr></thead><tbody>
+          ${versions.map((r, i) => `<tr class="clickable ${r.v === S.relSel ? 'sel' : ''} ${i ? 'dimrow' : ''}" data-rsel="${r.v}"><td class="mono">${r.v}</td><td>${i ? '<span class="chip">历史</span>' : '<span class="chip ok">当前有效</span>'}</td><td class="small nw">${r.files} · ${r.size}</td><td class="mono small" style="overflow-wrap:anywhere">${r.cdn.replace('https://', '')}</td><td class="small faint nw">${r.at}</td></tr>`).join('')}</tbody></table>`
       : `<table class="ledger"><thead><tr><th>版本</th><th>状态</th><th>安装包</th><th>添加</th></tr></thead><tbody>
           ${launchers.map((r, i) => `<tr class="clickable ${r.v === S.relSel ? 'sel' : ''} ${i ? 'dimrow' : ''}" data-rsel="${r.v}"><td class="mono">${r.v}</td><td>${i ? '<span class="chip">历史</span>' : '<span class="chip ok">当前有效</span>'}</td><td class="small nw">${r.size}</td><td class="small faint nw">${r.at}</td></tr>`).join('')}</tbody></table>`;
     const detail = isContent
       ? `<div class="panel-head"><h2>${sel.v}</h2>${sel === versions[0] ? '<span class="chip ok">当前有效</span>' : '<span class="chip">历史</span>'}<div class="tools"><button class="linkbtn">下载版本文件</button></div></div>
-         <div class="panel-body form"><dl class="kv"><dt>CDN 地址</dt><dd class="mono">${sel.cdn}</dd><dt>文件</dt><dd>${sel.files} 个 · ${sel.size}</dd><dt>Script.pvf</dt><dd class="mono">${sel.pvf}</dd><dt>签名</dt><dd>${sel.sig}</dd><dt>添加</dt><dd>${sel.at}</dd></dl>
+         <div class="panel-body form"><dl class="kv"><dt>对象地址</dt><dd class="mono">${sel.cdn}</dd><dt>文件</dt><dd>${sel.files} 个 · ${sel.size}</dd><dt>Script.pvf</dt><dd class="mono">${sel.pvf}</dd><dt>签名</dt><dd>${sel.sig}</dd><dt>添加</dt><dd>${sel.at}</dd></dl>
          <div class="sub-title">更新内容（启动器"更新日志"页显示）</div>${changelogPreview(sel.v, 'client', sel.notes)}</div>`
       : `<div class="panel-head"><h2>启动器 ${sel.v}</h2>${sel === launchers[0] ? '<span class="chip ok">当前有效</span>' : '<span class="chip">历史</span>'}</div>
          <div class="panel-body form"><dl class="kv"><dt>安装包</dt><dd class="mono">${sel.url}</dd><dt>大小</dt><dd>${sel.size}</dd><dt>添加</dt><dd>${sel.at}</dd></dl>
@@ -535,6 +535,7 @@ dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
     return `
       <div class="ph"><h1>版本</h1><p>版本只能添加，不能删除和修改，最新添加的一条就是有效版本。CDN 上的旧文件在添加新版本后手动删除，这里的记录保留，作为更新日志历史。</p>
         <div class="tools"><div class="tabs"><button data-rtab="content" aria-pressed="${isContent}">游戏内容</button><button data-rtab="launcher" aria-pressed="${!isContent}">启动器</button></div>
+          ${isContent ? `<button class="btn" id="keyBtn"><span class="pill ${S.cos ? 'ok' : 'attn'}"><i></i></span>${S.cos ? '查看授权 key' : '添加授权 key'}</button>` : ''}
           <button class="btn primary" id="addVer">＋ 添加${isContent ? '游戏' : '启动器'}版本</button></div></div>
       <div class="grid g-main-side"><section class="panel">${table}</section><section class="panel">${detail}</section></div>`;
   }
@@ -546,6 +547,66 @@ dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
     $$('[data-rtab]').forEach(b => (b.onclick = () => { S.relTab = b.dataset.rtab; S.relSel = null; render(); }));
     $$('[data-rsel]').forEach(r => (r.onclick = () => { S.relSel = r.dataset.rsel; render(); }));
     $('#addVer').onclick = () => startFlow(S.relTab === 'content' ? contentFlow() : launcherFlow());
+    $('#keyBtn') && ($('#keyBtn').onclick = () => keyDialog(false));
+  }
+
+  /* ---------- 授权 key：网关用它给私有存储桶里的对象签发下载链接 ---------- */
+  // 填写或重填后必须先验证、通过后才能保存；改动任何一项都要重新验证。查看时不显示 SecretKey，SecretId 只显示首尾。
+  const objectHost = () => new URL(current().cdn).host;
+  const maskId = id => id.length > 8 ? `${id.slice(0, 4)}••••••••${id.slice(-4)}` : '••••••••';
+  const checkRow = (good, text) => `<div class="${good ? 'ok' : 'bad'}"><i>${good ? '✓' : '✕'}</i><span>${text}</span></div>`;
+  function keyDialog(refill) {
+    const edit = refill || !S.cos;
+    const title = !S.cos ? '添加授权 key' : edit ? '重填授权 key' : '授权 key';
+    const body = edit ? `<div class="form">
+        <div class="fgrid"><div class="field"><label for="kB">存储桶</label><input class="input mono" id="kB" value="${esc(S.cos?.bucket ?? '')}" placeholder="名称-APPID"></div>
+          <div class="field"><label for="kR">地域</label><input class="input mono" id="kR" value="${esc(S.cos?.region ?? '')}" placeholder="ap-beijing"></div></div>
+        <div class="field"><label for="kI">SecretId</label><input class="input mono" id="kI" autocomplete="off"></div>
+        <div class="field"><label for="kK">SecretKey</label><input class="input mono" id="kK" type="password" autocomplete="new-password"><span class="hint">保存后不再显示</span></div>
+        <div id="kRes"></div></div>`
+      : `<dl class="kvlist" style="border:1px solid var(--line);border-radius:4px">
+        <dt>存储桶</dt><dd class="mono">${esc(S.cos.bucket)}</dd><dt>地域</dt><dd class="mono">${esc(S.cos.region)}</dd>
+        <dt>SecretId</dt><dd class="mono">${esc(S.cos.idMask)}</dd><dt>SecretKey</dt><dd class="faint">已保存，不显示</dd>
+        <dt>验证</dt><dd><span class="pill ok"><i></i>通过</span><span class="faint small" style="margin-left:8px">${S.cos.verifiedAt} · 版本 ${esc(S.cos.verifiedVer)}</span></dd>
+        <dt>保存</dt><dd class="small">${S.cos.at} · ${esc(S.cos.by)}</dd></dl>`;
+    const foot = edit
+      ? '<button class="btn" data-x>取消</button><button class="btn" id="kTest">验证</button><button class="btn primary" id="kSave" disabled>保存</button>'
+      : '<button class="btn" id="kRe">重填</button><span style="flex:1"></span><button class="btn primary" data-x>关闭</button>';
+    $('#modal').innerHTML = `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><header><h3 id="dlg-t">${title}</h3></header><div class="body">${body}</div><footer>${foot}</footer></div></div>`;
+    $$('#modal [data-x]').forEach(b => (b.onclick = closeDialog));
+    if (!edit) { $('#kRe').onclick = () => keyDialog(true); $('#kRe').focus(); return; }
+
+    const ids = ['kB', 'kR', 'kI', 'kK'];
+    const val = () => Object.fromEntries(ids.map(id => [id, $('#' + id).value.trim()]));
+    let passed = null;
+    const reset = () => { passed = null; $('#kSave').disabled = true; $('#kRes').innerHTML = ''; };
+    ids.forEach(id => ($('#' + id).oninput = reset));
+    $(S.cos ? '#kI' : '#kB').focus();
+    $('#kTest').onclick = () => {
+      const v = val();
+      if (ids.some(id => !v[id])) { $('#kRes').innerHTML = `<div class="checks">${checkRow(false, '请填写存储桶、地域、SecretId 和 SecretKey')}</div>`; return; }
+      $('#kTest').disabled = true;
+      $('#kRes').innerHTML = `<p class="note">正在用这个 key 访问 ${current().v}…</p>`;
+      setTimeout(() => {
+        $('#kTest').disabled = false;
+        const host = `${v.kB}.cos.${v.kR}.myqcloud.com`;
+        const onBucket = host === objectHost();
+        const signOk = onBucket && v.kK.length >= 8; // 原型：SecretKey 短于 8 位当作填错
+        const rows = [checkRow(onBucket, onBucket ? `当前有效版本 ${current().v} 的对象在这个存储桶上` : `当前有效版本 ${current().v} 的对象在 <span class="mono">${objectHost()}</span>，不在这个存储桶上`)];
+        if (onBucket) rows.push(checkRow(signOk, signOk ? `签名链接抽查 ${current().v} 的 3 个对象，均可下载` : '签名链接被拒绝（403 SignatureDoesNotMatch）：SecretId 或 SecretKey 不对'));
+        if (signOk) rows.push(checkRow(true, '不带签名访问被拒绝，存储桶是私有的'));
+        $('#kRes').innerHTML = `<div class="checks">${rows.join('')}</div>`;
+        passed = signOk ? v : null;
+        $('#kSave').disabled = !passed;
+      }, 600);
+    };
+    $('#kSave').onclick = () => {
+      if (!passed) return;
+      const replacing = !!S.cos;
+      S.cos = { bucket: passed.kB, region: passed.kR, idMask: maskId(passed.kI), verifiedAt: nowLabel(), verifiedVer: current().v, at: nowLabel(), by: 'gloria' };
+      log(replacing ? '更换授权 key' : '添加授权 key', `${passed.kB}（${maskId(passed.kI)}）`);
+      closeDialog(); render(); toast(replacing ? '授权 key 已更换，立即生效' : '授权 key 已保存，立即生效');
+    };
   }
 
   function steps(names, at) { return `<div class="wizard">${names.map((n, i) => `<span class="${i < at ? 'done' : i === at ? 'on' : ''}"><i>${i < at ? '✓' : i + 1}</i>${n}</span>`).join('')}</div>`; }
@@ -566,7 +627,7 @@ dl.kvlist dt:last-of-type, dl.kvlist dd:last-of-type { border-bottom: 0; }
                 <div class="ok"><i>✓</i><span>签名有效（${f.file.sig}）</span></div>
                 <div class="ok"><i>✓</i><span>版本号 <b class="mono">${f.file.v}</b> 大于当前有效版本 <span class="mono">${cur.v}</span></span></div>
                 <div class="ok"><i>✓</i><span>抽查 CDN 上 3 个文件均可下载</span></div></div>
-              <dl class="kv"><dt>版本号</dt><dd class="mono">${f.file.v}</dd><dt>CDN 地址</dt><dd class="mono">${f.file.cdn}</dd><dt>文件</dt><dd>${f.file.files} 个 · ${f.file.size}</dd><dt>Script.pvf</dt><dd class="mono">${f.file.pvf}</dd>
+              <dl class="kv"><dt>版本号</dt><dd class="mono">${f.file.v}</dd><dt>对象地址</dt><dd class="mono">${f.file.cdn}</dd><dt>文件</dt><dd>${f.file.files} 个 · ${f.file.size}</dd><dt>Script.pvf</dt><dd class="mono">${f.file.pvf}</dd>
                 <dt>相对 ${cur.v}</dt><dd>新增或变更 ${f.file.added} 个（玩家需下载 ${f.file.addedSize}）；不再使用 ${f.file.unused} 个（${f.file.unusedSize}）</dd></dl>
               <button class="linkbtn" id="reFile" style="justify-self:start">换一个文件</button>`
             : `<div class="drop"><b>拖入版本文件，或点击选择</b><span>发布工具生成的 content-x.y.z.json（含 CDN 地址、文件列表与签名）</span><button class="btn" id="pick">选择文件（原型：载入示例 0.2.14）</button></div>`}

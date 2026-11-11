@@ -17,6 +17,9 @@ public static class GatewayRoutes
     /// <summary>查询参数 <c>page</c>、<c>pageSize</c>。</summary>
     public const string Changelog = Prefix + "changelog";
 
+    /// <summary>POST <see cref="DownloadLinksRequest"/>，返回 <see cref="DownloadLinksResponse"/>。</summary>
+    public const string Downloads = Prefix + "downloads";
+
     public const string Register = Prefix + "register";
     public const string Login = Prefix + "login";
 

@@ -1,5 +1,6 @@
 using Dfo.Launcher.Contracts.Signing;
 using Dfo.Launcher.Gateway.Admin;
+using Dfo.Launcher.Gateway.Downloads;
 using Dfo.Launcher.Gateway.Releases;
 using Dfo.Launcher.Gateway.Servers;
 using Dfo.Launcher.Gateway.Services;
@@ -23,6 +24,11 @@ public static class GatewayServiceCollectionExtensions
             .Validate(options => options.CdnTimeoutSeconds >= 1, "Gateway:CdnTimeoutSeconds 必须不小于 1。")
             .Validate(options => options.LauncherDownloadTimeoutSeconds >= 1, "Gateway:LauncherDownloadTimeoutSeconds 必须不小于 1。")
             .Validate(options => IsEmptyOrValidPublicKey(options.SigningPublicKey), "Gateway:SigningPublicKey 必须为空或 32 字节 Ed25519 公钥的 base64。")
+            .Validate(options => options.Cos.LinkLifetimeSeconds is >= 60 and <= 86400, "Gateway:Cos:LinkLifetimeSeconds 必须在 60–86400 之间。")
+            .Validate(
+                options => options.Cos.TrafficLimitBitsPerSecond == 0 || options.Cos.TrafficLimitBitsPerSecond is >= CosUrlSigner.MinTrafficLimit and <= CosUrlSigner.MaxTrafficLimit,
+                "Gateway:Cos:TrafficLimitBitsPerSecond 必须为 0 或在 819200–838860800 之间。")
+            .Validate(options => options.Downloads.PerIpDailyBytes >= 0 && options.Downloads.MonthlyBytes >= 0, "Gateway:Downloads 的额度不能为负数。")
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
 
@@ -37,6 +43,8 @@ public static class GatewayServiceCollectionExtensions
         services.AddSingleton<LauncherVersionRepository>();
         services.AddSingleton<ChangelogRepository>();
         services.AddSingleton<AuditRepository>();
+        services.AddSingleton<DownloadGrantRepository>();
+        services.AddSingleton<CosCredentialRepository>();
         services.AddSingleton<AdminAccountRepository>();
 
         services.AddSingleton<AuditService>();
@@ -61,7 +69,11 @@ public static class GatewayServiceCollectionExtensions
                 MaxAutomaticRedirections = 5,
                 UseCookies = false,
             });
+        services.AddSingleton<CosCredentialStore>();
+        services.AddSingleton<CosUrlSigner>();
+        services.AddSingleton<CosCredentialService>();
         services.AddSingleton<CdnClient>();
+        services.AddSingleton<DownloadService>();
         services.AddSingleton<ContentReleaseService>();
         services.AddSingleton<LauncherReleaseService>();
 

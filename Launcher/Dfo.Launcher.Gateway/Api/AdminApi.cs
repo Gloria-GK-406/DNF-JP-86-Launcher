@@ -3,6 +3,7 @@ using System.Text.Json;
 using Dfo.Launcher.Contracts;
 using Dfo.Launcher.Contracts.Gateway;
 using Dfo.Launcher.Gateway.Admin;
+using Dfo.Launcher.Gateway.Downloads;
 using Dfo.Launcher.Gateway.Releases;
 using Dfo.Launcher.Gateway.Servers;
 using Dfo.Launcher.Gateway.Services;
@@ -58,6 +59,10 @@ public static class AdminApi
         api.MapPost("versions/content", AddContentAsync);
         api.MapPost("versions/launcher/preview", PreviewLauncherAsync);
         api.MapPost("versions/launcher", AddLauncherAsync);
+
+        api.MapGet("downloads/credentials", (CosCredentialService credentials) => Json(CosCredentialsView.From(credentials.Current)));
+        api.MapPost("downloads/credentials/verify", VerifyCredentialsAsync);
+        api.MapPost("downloads/credentials", SaveCredentialsAsync);
 
         api.MapGet("server", GetServer);
         api.MapPost("server/bind", BindAsync);
@@ -261,6 +266,28 @@ public static class AdminApi
         var code = errors.Count > 0 ? errors[0].Code : ApiErrorCodes.InvalidRequest;
         var message = string.Join(" ", errors.Select(item => item.Message));
         return Json(new ReleaseRejection<TPreview>(code, message, preview), StatusCodes.Status400BadRequest);
+    }
+
+    // ---- 授权 key ----
+
+    private static async Task<IResult> VerifyCredentialsAsync(HttpContext context, CosCredentialService credentials)
+    {
+        var (request, error) = await ReadAsync<CosVerifyRequest>(context).ConfigureAwait(false);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var result = await credentials
+            .VerifyAsync(request!.Bucket, request.Region, request.SecretId, request.SecretKey, context.RequestAborted)
+            .ConfigureAwait(false);
+        return Json(result);
+    }
+
+    private static async Task<IResult> SaveCredentialsAsync(HttpContext context, CosCredentialService credentials)
+    {
+        var (request, error) = await ReadAsync<CosSaveRequest>(context).ConfigureAwait(false);
+        return error ?? Json(CosCredentialsView.From(credentials.Save(request!.VerificationId)));
     }
 
     // ---- 服务端与维护 ----

@@ -688,4 +688,34 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
         File.WriteAllBytes(fullPath, ReleaseWorkspace.Random((int)info.Length));
         File.SetLastWriteTimeUtc(fullPath, lastWrite);
     }
+
+    [Fact]
+    public async Task QuotaExceededFailsWithoutOfferingARetry()
+    {
+        var (_, _) = this.InstallV1AndPublishV2();
+        var updater = new ContentUpdater(
+            this.scenario.GameDirectory,
+            new ContentUpdateChecker(this.scenario.Gateway.CreateClient(), this.scenario.Trust),
+            this.scenario.CreateDownloader(),
+            new ContentApplier(new StubProbe()),
+            links: _ => new QuotaLinks());
+        Assert.Equal(UpdateAvailable, (await updater.CheckAsync(CancellationToken.None)).State);
+
+        var final = await updater.UpdateAsync(CancellationToken.None).WaitAsync(Timeout);
+
+        Assert.Equal(Failed, final.State);
+        Assert.Equal(DownloadErrors.QuotaExceeded, final.ErrorCode);
+        Assert.Equal("本月的更新流量已用完", final.Message);
+        Assert.False(final.CanRetry);
+    }
+
+    private sealed class QuotaLinks : IObjectLinkSource
+    {
+        public Task<Uri> GetAsync(PlannedDownload download, CancellationToken cancellationToken) =>
+            throw new DownloadLinkException(DownloadErrors.QuotaExceeded, "本月的更新流量已用完");
+
+        public void Invalidate(PlannedDownload download)
+        {
+        }
+    }
 }

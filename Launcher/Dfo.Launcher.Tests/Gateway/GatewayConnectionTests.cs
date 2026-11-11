@@ -99,6 +99,8 @@ public sealed class GatewayConnectionTests
 
         public Task<GatewayResult<LoginResponse>> LoginAsync(string loginId, string password, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<GatewayResult<DownloadLinksResponse>> RequestDownloadLinksAsync(DownloadLinksRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public void Dispose() => this.Disposed = true;
     }
 }
