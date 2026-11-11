@@ -17,13 +17,32 @@ public enum ContentCheckStatus
     /// <summary>版本文件签名无效或校验失败（见 <see cref="ContentCheckResult.Errors"/>）；整份拒绝，不写任何文件。</summary>
     InvalidManifest,
 
-    /// <summary>没有可用的 <c>installed.json</c>，需要执行"检查并修复"。</summary>
+    /// <summary>没有可用的版本信息，需要重建（全量校验后下载差异，见 <see cref="ContentCheckResult.RepairReason"/>）。</summary>
     NeedsRepair,
+
+    /// <summary>
+    /// 没有 <c>installed.json</c>，目录里也没有 <c>DNF.exe</c> 与 <c>Script.pvf</c>：不像游戏客户端。
+    /// 不提供重建，免得往一个空目录里下载整个客户端；没有目标版本文件。
+    /// </summary>
+    NotGameDirectory,
 
     UpToDate,
 
     /// <summary>有需要下载或删除的文件，见 <see cref="ContentCheckResult.Plan"/>。</summary>
     UpdateAvailable,
+}
+
+/// <summary>需要重建版本信息的原因。</summary>
+public enum RepairReason
+{
+    /// <summary>没有 <c>installed.json</c>：网盘下载或手工拷贝的客户端。</summary>
+    MissingInstalled,
+
+    /// <summary><c>installed.json</c> 存在但解析不出版本文件。</summary>
+    CorruptInstalled,
+
+    /// <summary>上次更新没有完成，应用记录（<c>applying.json</c>）损坏。</summary>
+    CorruptPending,
 }
 
 /// <summary>检查更新的结果。</summary>
@@ -61,6 +80,9 @@ public sealed record ContentCheckResult
 
     /// <summary><see cref="ContentCheckStatus.UpdateAvailable"/> 时的更新计划。</summary>
     public ContentUpdatePlan? Plan { get; init; }
+
+    /// <summary><see cref="ContentCheckStatus.NeedsRepair"/> 时的原因。</summary>
+    public RepairReason? RepairReason { get; init; }
 
     /// <summary>未提交的应用记录（<see cref="InstallState.ReadPending"/>）；"检查并修复"按它们补充删除集合。</summary>
     public IReadOnlyList<InstalledContent> Pending { get; init; } = [];

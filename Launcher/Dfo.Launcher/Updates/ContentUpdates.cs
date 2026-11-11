@@ -8,6 +8,8 @@ namespace Dfo.Launcher.Updates;
 /// </summary>
 /// <param name="DownloadBytes">更新计划需下载的字节数（有计划时）。</param>
 /// <param name="DownloadFiles">更新计划需下载的文件数（有计划时）。</param>
+/// <param name="RepairReason"><see cref="ContentUpdaterState.NeedsRepair"/> 时的原因。</param>
+/// <param name="RequiresConfirmation">修复扫描后下载量超过阈值，等玩家确认才下载。</param>
 public sealed record ContentStatus(
     ContentUpdaterState State,
     string? InstalledVersion = null,
@@ -18,7 +20,9 @@ public sealed record ContentStatus(
     RepairScanProgress? Scan = null,
     string? ErrorCode = null,
     string? Message = null,
-    bool CanRetry = false)
+    bool CanRetry = false,
+    RepairReason? RepairReason = null,
+    bool RequiresConfirmation = false)
 {
     public static ContentStatus Idle { get; } = new(ContentUpdaterState.Idle);
 
@@ -44,7 +48,9 @@ public sealed record ContentStatus(
             snapshot.Scan,
             snapshot.ErrorCode,
             snapshot.Message,
-            snapshot.CanRetry);
+            snapshot.CanRetry,
+            snapshot.RepairReason,
+            snapshot.RequiresConfirmation);
     }
 }
 

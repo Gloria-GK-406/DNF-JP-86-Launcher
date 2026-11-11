@@ -51,7 +51,12 @@ internal sealed class GatewayTestHost : IAsyncDisposable
     /// <summary>临时目录，测试可在下面建发布目录等。</summary>
     public string Root => this.root;
 
-    public ManualTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 9, 12, 0, 0, TimeSpan.Zero));
+    /// <summary>
+    /// 网关的时钟。起点取真实的当前时间（截到整秒，与库里毫秒精度的往返一致），不能写死日期：
+    /// 会话 Cookie 的 Expires 按这个时钟算，而测试客户端的 CookieContainer 按真实时间判断过期，
+    /// 写死的日期过了 12 小时后，登录拿到的 Cookie 一存进去就被丢掉，后台请求全变 401。
+    /// </summary>
+    public ManualTimeProvider Clock { get; } = new(TruncateToSecond(TimeProvider.System.GetUtcNow()));
 
     public MockGameServer Server { get; }
 
@@ -111,6 +116,9 @@ internal sealed class GatewayTestHost : IAsyncDisposable
     }
 
     private GatewayFactory CreateFactory() => new(this.DatabasePath, this.Clock, this.Options);
+
+    private static DateTimeOffset TruncateToSecond(DateTimeOffset value) =>
+        new(value.Ticks - (value.Ticks % TimeSpan.TicksPerSecond), value.Offset);
 
     /// <summary>一个没有任何进程监听的本机端口。</summary>
     public static int FreePort()

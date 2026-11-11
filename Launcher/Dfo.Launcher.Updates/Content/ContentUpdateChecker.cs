@@ -17,8 +17,9 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
     /// <item>信任根未配置 → <see cref="ContentCheckStatus.TrustNotConfigured"/>，不访问网络、不读写文件；</item>
     /// <item>从网关取版本文件原文：<c>no_version</c> → <see cref="ContentCheckStatus.NoRemoteVersion"/>，其他失败 → <see cref="ContentCheckStatus.GatewayError"/>；</item>
     /// <item>验签并按 <see cref="ManifestValidator"/> 校验，失败 → <see cref="ContentCheckStatus.InvalidManifest"/>；</item>
-    /// <item>读 <c>installed.json</c>，缺失或损坏 → <see cref="ContentCheckStatus.NeedsRepair"/>（附目标版本文件）；
+    /// <item>读 <c>installed.json</c>，缺失或损坏 → <see cref="ContentCheckStatus.NeedsRepair"/>（附目标版本文件与原因）；
     /// 未提交的应用记录（<c>applying.json</c>）损坏同样 → <see cref="ContentCheckStatus.NeedsRepair"/>。
+    /// 缺失、没有应用记录、目录里也没有 <c>DNF.exe</c> 与 <c>Script.pvf</c> 时 → <see cref="ContentCheckStatus.NotGameDirectory"/>。
     /// 版本号不大于 <c>installed.json</c> 的记录是提交后清除失败的残留，忽略并顺带再删一次；</item>
     /// <item>版本号不同时按新旧列表求下载集合与删除集合。有版本与目标不同的应用记录时（应用中断后有效版本又变了），
     /// 把每份记录也当作一份旧列表，两个集合都取并集：中断前可能已写入记录版本的内容，只比 <c>installed.json</c> 会漏掉。
@@ -68,10 +69,19 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
         var pending = InstallState.ReadPending(gameDirectory, installed?.Version);
         if (installed is null || pending.Corrupt)
         {
+            var reason = installed is not null
+                ? RepairReason.CorruptPending
+                : File.Exists(InstallState.GetPath(gameDirectory)) ? RepairReason.CorruptInstalled : RepairReason.MissingInstalled;
+            if (reason == RepairReason.MissingInstalled && pending.Manifests.Count == 0 && !LooksLikeGameDirectory(gameDirectory))
+            {
+                return new ContentCheckResult { Status = ContentCheckStatus.NotGameDirectory, Message = NotGameDirectoryMessage };
+            }
+
             return new ContentCheckResult
             {
                 Status = ContentCheckStatus.NeedsRepair,
-                Message = installed is null ? "没有本地版本记录，请执行检查并修复。" : "上次更新未完成且记录已损坏，请执行检查并修复。",
+                RepairReason = reason,
+                Message = RepairMessage(reason),
                 Target = target,
                 Pending = pending.Manifests,
             };
@@ -128,6 +138,23 @@ public sealed class ContentUpdateChecker(IGatewayClient gateway, UpdateTrust tru
             },
         };
     }
+
+    public const string NotGameDirectoryMessage = "当前目录不是游戏客户端";
+
+    /// <summary>界面上的简短说明，对应 <see cref="ContentCheckResult.RepairReason"/>。</summary>
+    public static string RepairMessage(RepairReason reason) => reason switch
+    {
+        RepairReason.MissingInstalled => "没有找到版本信息",
+        RepairReason.CorruptInstalled => "版本信息已损坏",
+        _ => "上次更新没有完成",
+    };
+
+    /// <summary>
+    /// 没有版本信息时判断目录是不是游戏客户端：有 <c>DNF.exe</c> 或 <c>Script.pvf</c> 之一即可。
+    /// 只看这两个文件，不依赖版本文件内容。
+    /// </summary>
+    public static bool LooksLikeGameDirectory(string gameDirectory) =>
+        File.Exists(Path.Combine(gameDirectory, "DNF.exe")) || File.Exists(Path.Combine(gameDirectory, ContentManifest.PvfPath));
 
     /// <summary>本地文件与条目的 sha256 一致。文件缺失、被独占或无权读取都算不一致：宁可多下载一次，也不放行。</summary>
     private static async Task<bool> IsLocalFileCurrentAsync(string gameDirectory, ManifestFile file, CancellationToken cancellationToken)

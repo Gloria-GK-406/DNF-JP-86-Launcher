@@ -10,11 +10,17 @@ public enum ContentUpdaterState
     Checking,
     UpToDate,
 
-    /// <summary>附 <see cref="ContentUpdaterSnapshot.Plan"/>。</summary>
+    /// <summary>
+    /// 附 <see cref="ContentUpdaterSnapshot.Plan"/>。修复扫描后下载量超过阈值时也停在这里，
+    /// <see cref="ContentUpdaterSnapshot.RequiresConfirmation"/> 为 true，等玩家确认后再 <see cref="ContentUpdater.UpdateAsync"/>。
+    /// </summary>
     UpdateAvailable,
 
-    /// <summary>没有 <c>installed.json</c>，需要执行"检查并修复"。</summary>
+    /// <summary>没有可用的版本信息，需要重建（<see cref="ContentUpdater.RepairAsync"/>），原因见 <see cref="ContentUpdaterSnapshot.RepairReason"/>。</summary>
     NeedsRepair,
+
+    /// <summary>没有版本信息，目录也不像游戏客户端：不提供重建，不能开始游戏。</summary>
+    NotGameDirectory,
 
     /// <summary>附 <see cref="ContentUpdaterSnapshot.Download"/>。</summary>
     Downloading,
@@ -63,6 +69,12 @@ public sealed record ContentUpdaterSnapshot
     /// <summary>网关有效版本（检查后可知）。</summary>
     public string? TargetVersion { get; init; }
 
+    /// <summary><see cref="ContentUpdaterState.NeedsRepair"/> 时的原因。</summary>
+    public RepairReason? RepairReason { get; init; }
+
+    /// <summary>修复扫描后的下载量超过 <see cref="ContentUpdater.RepairConfirmBytes"/>，需要玩家确认才下载。</summary>
+    public bool RequiresConfirmation { get; init; }
+
     /// <summary>只有 <see cref="ContentUpdaterState.UpToDate"/> 时才能开始游戏。</summary>
     public bool CanStartGame => this.State == ContentUpdaterState.UpToDate;
 }
@@ -91,6 +103,9 @@ public sealed class ContentUpdater
 {
     private static readonly TimeSpan ScanReportInterval = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>修复下载量的确认阈值默认值：1 GiB（大小一律按 1024 进制）。</summary>
+    public const long DefaultRepairConfirmBytes = 1L << 30;
+
     private readonly string gameDirectory;
     private readonly ContentUpdateChecker checker;
     private readonly ObjectDownloader downloader;
@@ -110,8 +125,10 @@ public sealed class ContentUpdater
         ObjectDownloader downloader,
         ContentApplier applier,
         ContentRepairPlanner? planner = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        long repairConfirmBytes = DefaultRepairConfirmBytes)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(repairConfirmBytes);
         ArgumentException.ThrowIfNullOrEmpty(gameDirectory);
         ArgumentNullException.ThrowIfNull(checker);
         ArgumentNullException.ThrowIfNull(downloader);
@@ -122,6 +139,7 @@ public sealed class ContentUpdater
         this.applier = applier;
         this.planner = planner ?? new ContentRepairPlanner();
         this.timeProvider = timeProvider ?? TimeProvider.System;
+        this.RepairConfirmBytes = repairConfirmBytes;
     }
 
     /// <summary>按默认组件组装：默认进程探测、默认下载配置。</summary>
@@ -155,6 +173,12 @@ public sealed class ContentUpdater
 
     public bool CanStartGame => this.Current.CanStartGame;
 
+    /// <summary>
+    /// 修复扫描后要下载的字节数超过它时先停下等确认（<see cref="ContentUpdaterSnapshot.RequiresConfirmation"/>）：
+    /// 缺失内容很多时更适合从网盘下载完整客户端，也免得残缺目录耗光对象存储的流量额度。
+    /// </summary>
+    public long RepairConfirmBytes { get; }
+
     public long RateLimit => this.downloader.RateLimit;
 
     /// <summary>下载限速，字节/秒，0 表示不限；下载中即时生效。</summary>
@@ -185,7 +209,12 @@ public sealed class ContentUpdater
             () => this.UpdateCoreAsync(plan!, cancellationToken));
     }
 
-    /// <summary>"检查并修复"：取目标版本文件，全量扫描本地文件，然后下载、应用，再重新检查。任何空闲状态都可以调用。</summary>
+    /// <summary>
+    /// "检查并修复"（没有可用版本信息时即"重建版本信息"）：取目标版本文件，全量扫描本地文件，然后下载、应用，再重新检查。
+    /// 任何空闲状态都可以调用。需要重建时使用哈希缓存，中断后再来不必重算没变的文件；
+    /// 下载量超过 <see cref="RepairConfirmBytes"/> 时停在 <see cref="ContentUpdaterState.UpdateAvailable"/> 等确认。
+    /// 目录不像游戏客户端时不扫描，返回 <see cref="ContentUpdaterState.NotGameDirectory"/>。
+    /// </summary>
     public Task<ContentUpdaterSnapshot> RepairAsync(CancellationToken cancellationToken) =>
         this.RunAsync(_ => null, () => this.RepairCoreAsync(cancellationToken));
 
@@ -291,13 +320,28 @@ public sealed class ContentUpdater
             });
         }
 
+        // 只有重建（没有可用的版本信息）时用哈希缓存；有版本信息时的修复总是重新计算，才能发现被改动的文件。
+        var cache = check.Status == ContentCheckStatus.NeedsRepair ? RepairHashCache.Load(this.gameDirectory) : null;
         var plan = await this.planner.PlanAsync(
             this.gameDirectory,
             check.Target,
             check.Installed?.Manifest,
             [.. check.Pending.Select(record => record.Manifest)],
+            cache,
             new SyncProgress<RepairScanProgress>(progress => this.ReportScan(operationId, progress)),
             cancellationToken).ConfigureAwait(false);
+        if (plan.TotalDownloadBytes > this.RepairConfirmBytes)
+        {
+            return this.Publish(new ContentUpdaterSnapshot
+            {
+                State = ContentUpdaterState.UpdateAvailable,
+                Plan = plan,
+                RequiresConfirmation = true,
+                InstalledVersion = check.Installed?.Version,
+                TargetVersion = check.Target.Version,
+            });
+        }
+
         return await this.UpdateCoreAsync(plan, cancellationToken).ConfigureAwait(false);
     }
 
@@ -383,6 +427,9 @@ public sealed class ContentUpdater
             this.activePlan = null;
         }
 
+        // installed.json 已提交，重建用的哈希缓存不再需要；平时不留缓存，也就不会有过期的缓存。
+        RepairHashCache.Delete(this.gameDirectory);
+
         var check = await this.CheckCoreAsync(cancellationToken).ConfigureAwait(false);
         if (check.State == ContentUpdaterState.UpdateAvailable && check.TargetVersion == plan.TargetVersion)
         {
@@ -408,6 +455,7 @@ public sealed class ContentUpdater
             ContentCheckStatus.NoRemoteVersion => ContentUpdaterState.NoRemoteVersion,
             ContentCheckStatus.InvalidManifest => ContentUpdaterState.InvalidManifest,
             ContentCheckStatus.NeedsRepair => ContentUpdaterState.NeedsRepair,
+            ContentCheckStatus.NotGameDirectory => ContentUpdaterState.NotGameDirectory,
             ContentCheckStatus.UpToDate => ContentUpdaterState.UpToDate,
             ContentCheckStatus.UpdateAvailable => ContentUpdaterState.UpdateAvailable,
             _ => throw new ArgumentOutOfRangeException(nameof(result), result.Status, "未知的检查结果。"),
@@ -420,6 +468,7 @@ public sealed class ContentUpdater
             Message = result.Message,
             InstalledVersion = result.Installed?.Version,
             TargetVersion = result.Target?.Version,
+            RepairReason = result.RepairReason,
         };
     }
 

@@ -4,6 +4,7 @@ using Dfo.Launcher.Preferences;
 using Dfo.Launcher.Settings;
 using Dfo.Launcher.Shell;
 using Dfo.Launcher.Updates;
+using Dfo.Launcher.Updates.Content;
 using Dfo.Launcher.Updates.Gateway;
 using Dfo.Launcher.Updates.SelfUpdate;
 
@@ -457,7 +458,9 @@ public sealed class LauncherShellTests
         { new(ContentUpdaterState.Downloading, "0.2.12", "0.2.13"), new(PrimaryActionKind.PauseDownload, "暂停", true, true) },
         { new(ContentUpdaterState.Paused, "0.2.12", "0.2.13"), new(PrimaryActionKind.ResumeDownload, "继续", true, true) },
         { new(ContentUpdaterState.Applying, "0.2.12", "0.2.13"), new(PrimaryActionKind.None, "安装中…", false, false) },
-        { new(ContentUpdaterState.NeedsRepair, Message: "没有本地版本记录，请执行检查并修复。"), new(PrimaryActionKind.Repair, "检查并修复", true, true) },
+        { new(ContentUpdaterState.NeedsRepair, Message: "没有找到版本信息", RepairReason: RepairReason.MissingInstalled), new(PrimaryActionKind.Repair, "重建版本信息", true, true) },
+        { new(ContentUpdaterState.NotGameDirectory, Message: "当前目录不是游戏客户端"), new(PrimaryActionKind.None, "无法开始游戏", false, false) },
+        { new(ContentUpdaterState.UpdateAvailable, null, "0.2.13", 3L << 30, 500, RequiresConfirmation: true), new(PrimaryActionKind.Update, "下载并修复", true, true) },
         { new(ContentUpdaterState.Failed, Message: "更新失败", CanRetry: true), new(PrimaryActionKind.StartGame, "开始游戏", false, false) },
         { new(ContentUpdaterState.GatewayError, Message: "无法连接"), new(PrimaryActionKind.StartGame, "开始游戏", false, false) },
         { new(ContentUpdaterState.NoRemoteVersion, Message: "没有版本"), new(PrimaryActionKind.StartGame, "开始游戏", false, false) },
@@ -483,6 +486,85 @@ public sealed class LauncherShellTests
         Assert.Empty(harness.Gateway.Logins);
         Assert.Empty(harness.Game.Launched);
     }
+
+    [Fact]
+    public async Task Missing_version_info_prompts_and_accepting_starts_the_rebuild()
+    {
+        var harness = new ShellHarness();
+        harness.Content.CheckResult = MissingVersionInfo();
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+
+        Assert.Equal(ContentPromptKind.Rebuild, shell.Prompt);
+
+        await shell.AcceptPromptAsync();
+
+        Assert.Equal(["check", "repair"], harness.Content.Calls);
+        Assert.Null(shell.Prompt);
+        Assert.True(shell.Content.CanStartGame);
+    }
+
+    [Fact]
+    public async Task Dismissed_rebuild_prompt_stays_dismissed_while_the_button_still_rebuilds()
+    {
+        var harness = new ShellHarness();
+        harness.Content.CheckResult = MissingVersionInfo();
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+
+        shell.DismissPrompt();
+        Assert.Null(shell.Prompt);
+
+        await shell.RetryContentAsync();
+        Assert.Equal(ContentUpdaterState.NeedsRepair, shell.Content.State);
+        Assert.Null(shell.Prompt);
+        Assert.Equal(new PrimaryAction(PrimaryActionKind.Repair, "重建版本信息", true, true), shell.Primary);
+    }
+
+    [Fact]
+    public async Task Large_repair_asks_again_on_every_repair_the_player_starts()
+    {
+        var harness = new ShellHarness();
+        harness.Content.CheckResult = MissingVersionInfo();
+        harness.Content.RepairResult = new(ContentUpdaterState.UpdateAvailable, null, "0.2.13", 3L << 30, 500, RequiresConfirmation: true);
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+
+        await shell.AcceptPromptAsync();
+        Assert.Equal(ContentPromptKind.LargeRepair, shell.Prompt);
+        Assert.Equal("下载并修复", shell.Primary.Text);
+
+        shell.DismissPrompt();
+        Assert.Null(shell.Prompt);
+
+        await shell.RepairAsync();
+        Assert.Equal(ContentPromptKind.LargeRepair, shell.Prompt);
+
+        await shell.AcceptPromptAsync();
+        Assert.Equal(["check", "repair", "repair", "update"], harness.Content.Calls);
+    }
+
+    [Fact]
+    public async Task Not_a_game_directory_prompts_and_cannot_repair()
+    {
+        var harness = new ShellHarness();
+        harness.Content.CheckResult = new(ContentUpdaterState.NotGameDirectory, Message: "当前目录不是游戏客户端");
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+
+        Assert.Equal(ContentPromptKind.NotGameDirectory, shell.Prompt);
+        Assert.False(shell.CanRepair);
+
+        await shell.AcceptPromptAsync();
+        await shell.RepairAsync();
+
+        Assert.Null(shell.Prompt);
+        Assert.Equal(["check"], harness.Content.Calls);
+        Assert.False(shell.Primary.Enabled);
+    }
+
+    private static ContentStatus MissingVersionInfo() =>
+        new(ContentUpdaterState.NeedsRepair, TargetVersion: "0.2.13", Message: "没有找到版本信息", RepairReason: RepairReason.MissingInstalled);
 
     [Fact]
     public async Task Update_pause_and_resume_go_to_the_content_updater()

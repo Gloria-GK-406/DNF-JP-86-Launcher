@@ -148,6 +148,9 @@
                     Percent(scan.ScannedBytes, scan.TotalBytes), scan.CurrentPath);
             case ContentUpdaterState.Scanning:
                 return new("正在检查文件", [], -1);
+            case ContentUpdaterState.UpdateAvailable when content.RequiresConfirmation:
+                return new($"修复 {content.TargetVersion}", [],
+                    Detail: $"需下载 {Format.Megabytes(content.DownloadBytes)} · {content.DownloadFiles} 个文件");
             case ContentUpdaterState.UpdateAvailable:
                 return new($"发现新版本 {content.TargetVersion}",
                     content.InstalledVersion is { } current ? [$"当前 {current}"] : [],
@@ -171,7 +174,9 @@
             case ContentUpdaterState.Applying:
                 return new("正在安装更新", [], -1);
             case ContentUpdaterState.NeedsRepair:
-                return new(content.Message ?? "请执行检查并修复", []);
+                return new(content.Message ?? "没有找到版本信息", content.TargetVersion is { } latest ? [$"最新 {latest}"] : []);
+            case ContentUpdaterState.NotGameDirectory:
+                return new(content.Message ?? "当前目录不是游戏客户端", [], IsError: true);
             case ContentUpdaterState.Failed:
                 return new("更新失败", [], Detail: content.Message, IsError: true, Retry: () => Shell.RetryContentAsync());
             case ContentUpdaterState.GatewayError when Shell.Server == ServerState.Unreachable:

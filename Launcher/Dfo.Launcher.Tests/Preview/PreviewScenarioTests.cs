@@ -17,7 +17,9 @@ public sealed class PreviewScenarioTests
     [InlineData("banner", "服务器正常", "游戏已是最新", "开始游戏")]
     [InlineData("maintenance", "维护中", "服务器维护中", "开始游戏")]
     [InlineData("pvf", "服务器不可用", "服务器数据与客户端版本不一致，暂时无法登录", "开始游戏")]
-    [InlineData("repair", "服务器正常", "没有本地版本记录，请执行检查并修复。", "检查并修复")]
+    [InlineData("repair", "服务器正常", "没有找到版本信息", "重建版本信息")]
+    [InlineData("largerepair", "服务器正常", "没有找到版本信息", "重建版本信息")]
+    [InlineData("notgame", "服务器正常", "当前目录不是游戏客户端", "无法开始游戏")]
     public void Every_scenario_renders_its_state(string scenario, string capsule, string progress, string primary)
     {
         Assert.Contains(scenario, PreviewOptions.Scenarios);
