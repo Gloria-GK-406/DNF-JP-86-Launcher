@@ -20,6 +20,9 @@ public static class GatewayRoutes
     /// <summary>POST <see cref="DownloadLinksRequest"/>，返回 <see cref="DownloadLinksResponse"/>。</summary>
     public const string Downloads = Prefix + "downloads";
 
+    /// <summary>POST <see cref="LauncherDownloadRequest"/>，返回 <see cref="LauncherDownloadResponse"/>（2026-11-12 加入，启动器 1.0.1 起使用）。</summary>
+    public const string LauncherDownload = Prefix + "launcher/download";
+
     public const string Register = Prefix + "register";
     public const string Login = Prefix + "login";
 

@@ -156,6 +156,9 @@ internal sealed class FakeGateway : ILauncherGateway
     public Task<GatewayResult<DownloadLinksResponse>> RequestDownloadLinksAsync(DownloadLinksRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(new GatewayResult<DownloadLinksResponse>(null, ApiErrorCodes.DownloadSigningDisabled, "测试不签发。", null, 404));
 
+    public Task<GatewayResult<LauncherDownloadResponse>> RequestLauncherDownloadAsync(LauncherDownloadRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new GatewayResult<LauncherDownloadResponse>(null, ApiErrorCodes.DownloadSigningDisabled, "测试不签发。", null, 404));
+
     public void Dispose() { }
 }
 

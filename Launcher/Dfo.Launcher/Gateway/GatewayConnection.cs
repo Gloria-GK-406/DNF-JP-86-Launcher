@@ -83,6 +83,9 @@ public sealed class GatewayConnection(ILauncherConfigurationSource configuration
     public Task<GatewayResult<DownloadLinksResponse>> RequestDownloadLinksAsync(DownloadLinksRequest request, CancellationToken cancellationToken) =>
         this.CallAsync(client => client.RequestDownloadLinksAsync(request, cancellationToken));
 
+    public Task<GatewayResult<LauncherDownloadResponse>> RequestLauncherDownloadAsync(LauncherDownloadRequest request, CancellationToken cancellationToken) =>
+        this.CallAsync(client => client.RequestLauncherDownloadAsync(request, cancellationToken));
+
     public void Dispose()
     {
         List<IGatewayClient> clients;

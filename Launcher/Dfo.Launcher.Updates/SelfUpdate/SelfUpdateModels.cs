@@ -84,12 +84,16 @@ public static class LauncherSelfUpdateErrors
     /// <summary>意外错误。</summary>
     public const string UnexpectedError = "unexpected_error";
 
+    /// <summary>申请安装包下载链接时网关的有效启动器版本已经变了：放弃这次准备，等下次检查取新版本。</summary>
+    public const string VersionChanged = "version_changed";
+
     public const string PackageInvalidMessage = "启动器更新包校验失败，请稍后重试。";
     public const string DownloadFailedMessage = "启动器更新下载失败，请检查网络后重试。";
     public const string InstallFailedMessage = "启动器更新安装失败，请关闭占用启动器文件的程序后重试。";
     public const string InvalidSignatureMessage = "启动器更新配置的签名无效。";
     public const string InvalidManifestMessage = "启动器更新配置的内容不合法。";
     public const string UnexpectedErrorMessage = "启动器更新出现意外错误，请重试。";
+    public const string VersionChangedMessage = "启动器有新版本，请稍候重新检查。";
     public const string TrustNotConfiguredMessage = "没有配置签名信任根，不能更新。";
 }
 

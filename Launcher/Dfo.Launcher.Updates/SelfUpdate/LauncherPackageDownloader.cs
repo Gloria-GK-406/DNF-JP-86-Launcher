@@ -19,6 +19,8 @@ internal enum PackageDownloadOutcome
 /// 启动器安装包下载（RQ-038）：做法与内容更新的 <see cref="ObjectDownloader"/> 一致，只是单个文件、目标在 <c>launcher/staging/</c>。
 /// <list type="bullet">
 /// <item>成品已存在且大小、sha256 相符就复用，不符就删掉；</item>
+/// <item>每次请求前向 <see cref="ILauncherPackageLinks"/> 要地址（私有存储桶时是网关签发的链接）；403 时丢掉这个链接、按普通失败重试，
+/// 下次重新申请；申请被拒（额度用完、版本已变）时 <see cref="DownloadLinkException"/> 原样抛出，<c>.part</c> 保留；</item>
 /// <item><c>.part</c> 已存在时带 <c>Range</c> 续传：206（起点相符）追加，200 从头写，416 且长度等于安装包大小时直接校验；</item>
 /// <item>传输中断但 <c>.part</c> 比以前任何时候都长时算有进展，不计失败、立即续传；其余网络错误与内容不符按退避重试；</item>
 /// <item>下完后校验大小与 sha256，相符才把 <c>.part</c> 刷盘后改名为成品，不符就删掉；</item>
@@ -38,7 +40,7 @@ internal sealed class LauncherPackageDownloader(
     private const string PartExtension = ".part";
 
     public async Task<PackageDownloadOutcome> DownloadAsync(
-        Uri url,
+        ILauncherPackageLinks links,
         long size,
         string sha256,
         string finishedPath,
@@ -64,7 +66,7 @@ internal sealed class LauncherPackageDownloader(
             Exception failure;
             try
             {
-                await this.DownloadOnceAsync(url, size, part, reporter, cancellationToken).ConfigureAwait(false);
+                await this.DownloadOnceAsync(links, size, part, reporter, cancellationToken).ConfigureAwait(false);
                 if (await IsValidAsync(part, size, sha256, cancellationToken).ConfigureAwait(false))
                 {
                     FlushToDisk(part);
@@ -116,7 +118,7 @@ internal sealed class LauncherPackageDownloader(
         exception is HttpRequestException or IOException or UnauthorizedAccessException or TimeoutException
             or OperationCanceledException or CorruptPackageException or DownloadAttemptException;
 
-    private async Task DownloadOnceAsync(Uri url, long size, string part, Reporter reporter, CancellationToken cancellationToken)
+    private async Task DownloadOnceAsync(ILauncherPackageLinks links, long size, string part, Reporter reporter, CancellationToken cancellationToken)
     {
         var existing = FileLength(part);
         if (existing > size)
@@ -126,6 +128,7 @@ internal sealed class LauncherPackageDownloader(
         }
 
         reporter.Set(existing, force: false);
+        var url = await links.GetAsync(cancellationToken).ConfigureAwait(false);
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         if (existing > 0)
         {
@@ -137,6 +140,10 @@ internal sealed class LauncherPackageDownloader(
             .ConfigureAwait(false);
         switch (response.StatusCode)
         {
+            case HttpStatusCode.Forbidden:
+                // 签名链接过期或被拒：丢掉它，按普通失败重试时会重新申请。
+                links.Invalidate();
+                throw new DownloadAttemptException("HTTP 403");
             case HttpStatusCode.RequestedRangeNotSatisfiable when existing > 0:
                 if (existing != size)
                 {

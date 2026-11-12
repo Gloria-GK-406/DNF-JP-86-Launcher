@@ -216,11 +216,14 @@ internal sealed class StubProbe(bool running = false) : IGameProcessProbe
 /// 经 <see cref="CdnHandler"/> 实际发给服务器的一个请求（注入的失败不算）。
 /// <see cref="StatusCode"/> 在收到响应头时填上，下载器拿到响应之前就已确定；没收到响应时为 0。
 /// </summary>
-internal sealed class CdnRequest(string path, string? range)
+internal sealed class CdnRequest(string path, string? range, string query = "")
 {
     private int statusCode;
 
     public string Path { get; } = path;
+
+    /// <summary>请求地址的查询串（含开头的 <c>?</c>），没有时为空串；签名链接的签名在这里。</summary>
+    public string Query { get; } = query;
 
     /// <summary>实际发出的 <c>Range</c> 头（<see cref="CdnHandler.StripRange"/> 之后），没有时为 null。</summary>
     public string? Range { get; } = range;
@@ -283,6 +286,9 @@ internal sealed class CdnHandler : DelegatingHandler
 
     /// <summary>为 true 时去掉请求的 Range 头（模拟不支持续传的服务器返回 200）。</summary>
     public bool StripRange { get; set; }
+
+    /// <summary>为 true 时不带查询串的请求直接回 403（模拟私有存储桶：只有签名链接能下载），不发给服务器。</summary>
+    public bool RequireQuery { get; set; }
 
     /// <summary>有响应体卡在 <see cref="HoldAfterBytes"/> 时完成。</summary>
     public Task HoldReached
@@ -357,7 +363,19 @@ internal sealed class CdnHandler : DelegatingHandler
 
             // 已取消的请求不会发出（SocketsHttpHandler 一开始就检查），不记录。
             cancellationToken.ThrowIfCancellationRequested();
-            var record = new CdnRequest(request.RequestUri!.AbsolutePath, request.Headers.Range?.ToString());
+            var record = new CdnRequest(request.RequestUri!.AbsolutePath, request.Headers.Range?.ToString(), request.RequestUri.Query);
+            if (this.RequireQuery && record.Query.Length == 0)
+            {
+                lock (this.gate)
+                {
+                    this.sent.Add(record);
+                }
+
+                record.StatusCode = (int)HttpStatusCode.Forbidden;
+                this.Done();
+                return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new ByteArrayContent([]) };
+            }
+
             lock (this.gate)
             {
                 this.sent.Add(record);

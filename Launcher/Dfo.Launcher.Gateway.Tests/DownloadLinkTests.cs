@@ -12,7 +12,7 @@ using Dfo.Launcher.Gateway.Tests.Infrastructure;
 
 namespace Dfo.Launcher.Gateway.Tests;
 
-/// <summary>下载链接签发：签名、版本与对象校验、按 IP 每天与全局每月的额度。</summary>
+/// <summary>下载链接签发：签名、版本与对象校验、按 IP 每天与全局每月的额度；启动器安装包的签发。</summary>
 public sealed class DownloadLinkTests : IAsyncLifetime
 {
     private const string Bucket = "test-1250000000";
@@ -159,6 +159,78 @@ public sealed class DownloadLinkTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await RequestAsync(host, "1.0.0", ShaA)).StatusCode);
     }
 
+    [Fact]
+    public async Task SignsTheEffectiveLauncherPackageAndRecordsTheGrant()
+    {
+        var host = await this.StartAsync();
+        AddLauncher(host, "1.0.0");
+        AddLauncher(host, "1.0.1");
+
+        var response = await RequestLauncherAsync(host, "1.0.1");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = (await response.Content.ReadFromJsonAsync<LauncherDownloadResponse>(ContractJson.Options))!;
+        Assert.Equal("1.0.1", body.Version);
+        Assert.Equal(host.Clock.GetUtcNow().AddSeconds(600), body.ExpiresAt);
+        var url = new Uri(body.Url);
+        Assert.Equal(Host, url.Host);
+        Assert.Equal("/launcher/1.0.1/Dfo.Launcher-1.0.1-win-x64.zip", url.AbsolutePath);
+        var query = HttpUtility.ParseQueryString(url.Query);
+        Assert.Equal(SecretId, query["q-ak"]);
+        Assert.Equal(Expected(url.AbsolutePath, query["q-key-time"]!, []), query["q-signature"]);
+
+        // 按启动器配置的 size 记账，与游戏内容共用额度。
+        Assert.Equal(4096, host.Get<DownloadGrantRepository>().SumSince(DateTimeOffset.UnixEpoch));
+    }
+
+    [Fact]
+    public async Task LauncherPackageRejectsOtherVersionsAndBadRequests()
+    {
+        var host = await this.StartAsync();
+        await AssertErrorAsync(await RequestLauncherAsync(host, "1.0.0"), HttpStatusCode.Conflict, ApiErrorCodes.VersionMismatch);
+
+        AddLauncher(host, "1.0.1");
+        await AssertErrorAsync(await RequestLauncherAsync(host, "1.0.0"), HttpStatusCode.Conflict, ApiErrorCodes.VersionMismatch);
+        await AssertErrorAsync(await RequestLauncherAsync(host, "1.0.2"), HttpStatusCode.Conflict, ApiErrorCodes.VersionMismatch);
+        await AssertErrorAsync(await RequestLauncherAsync(host, ""), HttpStatusCode.BadRequest, ApiErrorCodes.InvalidRequest);
+        using var malformed = new StringContent("{", Encoding.UTF8, "application/json");
+        await AssertErrorAsync(await host.Client.PostAsync(GatewayRoutes.LauncherDownload, malformed), HttpStatusCode.BadRequest, ApiErrorCodes.InvalidRequest);
+        using var huge = new StringContent(new string(' ', 8 * 1024) + "{}", Encoding.UTF8, "application/json");
+        await AssertErrorAsync(await host.Client.PostAsync(GatewayRoutes.LauncherDownload, huge), HttpStatusCode.RequestEntityTooLarge, ApiErrorCodes.InvalidRequest);
+        Assert.Equal(0, host.Get<DownloadGrantRepository>().SumSince(DateTimeOffset.UnixEpoch));
+    }
+
+    [Fact]
+    public async Task LauncherPackageOutsideTheBucketOrWithoutKeyIsNotSigned()
+    {
+        var host = await this.StartAsync();
+        AddLauncher(host, "1.0.1", urlBase: "https://cdn.example.com/launcher/");
+        await AssertErrorAsync(await RequestLauncherAsync(host, "1.0.1"), HttpStatusCode.Conflict, ApiErrorCodes.DownloadSigningDisabled);
+
+        var unsigned = await this.StartAsync(cos: false);
+        AddLauncher(unsigned, "1.0.1");
+        await AssertErrorAsync(await RequestLauncherAsync(unsigned, "1.0.1"), HttpStatusCode.NotFound, ApiErrorCodes.DownloadSigningDisabled);
+    }
+
+    [Fact]
+    public async Task LauncherPackageCountsAgainstTheSameQuotasAndIsIssuedDuringMaintenance()
+    {
+        var host = await this.StartAsync(extra: new() { ["Gateway:Downloads:PerIpDailyBytes"] = "4200" });
+        AddVersion(host, "1.0.0");
+        AddLauncher(host, "1.0.1");
+        await host.Get<MaintenanceService>().SetAsync(true);
+
+        Assert.Equal(HttpStatusCode.OK, (await RequestLauncherAsync(host, "1.0.1")).StatusCode);
+        // 4096 + a 的 100 = 4196，再加 b 的 200 超过 4200。
+        Assert.Equal(HttpStatusCode.OK, (await RequestAsync(host, "1.0.0", ShaA)).StatusCode);
+        await AssertErrorAsync(await RequestAsync(host, "1.0.0", ShaB), HttpStatusCode.TooManyRequests, ApiErrorCodes.DownloadQuotaExceeded);
+        var error = await AssertErrorAsync(await RequestLauncherAsync(host, "1.0.1"), HttpStatusCode.TooManyRequests, ApiErrorCodes.DownloadQuotaExceeded);
+        Assert.Contains("今天", error.Message);
+
+        // 另一个 IP 不受影响。
+        Assert.Equal(HttpStatusCode.OK, (await RequestLauncherAsync(host, "1.0.1", "198.51.100.99")).StatusCode);
+    }
+
     [Theory]
     [InlineData("2026-11-11T15:59:59Z", "2026-11-10T16:00:00Z", "2026-10-31T16:00:00Z")]
     [InlineData("2026-11-11T16:00:00Z", "2026-11-11T16:00:00Z", "2026-10-31T16:00:00Z")]
@@ -229,6 +301,29 @@ public sealed class DownloadLinkTests : IAsyncLifetime
              "protect":[]}
             """;
         host.Get<ContentVersionService>().Add(manifest, "测试");
+    }
+
+    /// <summary>直接写一条启动器版本（服务层不验签）：安装包 4096 字节，地址在 <paramref name="urlBase"/> 下。</summary>
+    private static void AddLauncher(GatewayTestHost host, string version, string urlBase = $"https://{Host}/launcher/")
+    {
+        var manifest = $$"""
+            {"version":"{{version}}","url":"{{urlBase}}{{version}}/Dfo.Launcher-{{version}}-win-x64.zip","sha256":"{{ShaA}}","size":4096,"signature":"x"}
+            """;
+        host.Get<LauncherVersionService>().Add(manifest, "测试");
+    }
+
+    private static Task<HttpResponseMessage> RequestLauncherAsync(GatewayTestHost host, string version, string? remoteIp = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, GatewayRoutes.LauncherDownload)
+        {
+            Content = JsonContent.Create(new LauncherDownloadRequest(version), options: ContractJson.Options),
+        };
+        if (remoteIp is not null)
+        {
+            request.Headers.Add(GatewayTestHost.RemoteIpHeader, remoteIp);
+        }
+
+        return host.Client.SendAsync(request);
     }
 
     private static Task<HttpResponseMessage> RequestAsync(GatewayTestHost host, string version, params string[] objects) =>
