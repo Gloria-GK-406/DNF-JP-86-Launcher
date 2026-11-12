@@ -181,6 +181,68 @@ public sealed class LauncherAppTests : IDisposable
     }
 
     [Fact]
+    public void Clicking_a_notice_opens_its_detail_with_the_body_verbatim_and_it_closes_three_ways()
+    {
+        const string body = "10:00 – 12:00 维护\n\n- <b>不是标签</b>";
+        this.feed.News = [new(NewsKind.Notice, "维护公告", body, new(2026, 11, 10))];
+        var app = this.Render();
+        app.WaitForAssertion(() => Assert.Single(app.FindAll(".feed li button")));
+        Assert.Empty(app.FindAll(".tabs .more"));
+        Assert.Empty(app.FindAll(".news-detail"));
+
+        Click(app, ".feed li button");
+
+        Assert.Equal("维护公告", app.Find(".news-detail h2").TextContent);
+        Assert.Equal("公告", app.Find(".news-detail .nd-meta .k").TextContent);
+        Assert.Equal("2026-11-10", app.Find(".news-detail .nd-meta time").TextContent);
+        var rendered = app.Find(".news-detail .notes");
+        Assert.Equal(body, rendered.TextContent);
+        Assert.Empty(rendered.Children);
+
+        Click(app, ".news-detail .prompt-actions button");
+        Assert.Empty(app.FindAll(".news-detail"));
+
+        Click(app, ".feed li button");
+        KeyDown(app, ".news-detail", "Escape");
+        Assert.Empty(app.FindAll(".news-detail"));
+
+        Click(app, ".feed li button");
+        Click(app, ".prompt-mask");
+        Assert.Empty(app.FindAll(".news-detail"));
+    }
+
+    [Fact]
+    public void Event_detail_shows_its_period_and_opens_from_the_list_or_the_carousel()
+    {
+        this.feed.News =
+        [
+            new(NewsKind.Event, "周末活动", "掉落双倍", new(2026, 11, 15), Featured: true)
+            {
+                StartsAt = new DateTime(2026, 11, 15, 0, 0, 0),
+                EndsAt = new DateTime(2026, 11, 17, 6, 30, 0),
+            },
+            new(NewsKind.Event, "长期活动", null, null),
+        ];
+        var app = this.Render();
+        app.WaitForAssertion(() => Assert.Equal("周末活动", app.Find(".slide.on h3").TextContent));
+
+        Click(app, ".slide.on");
+
+        Assert.Equal("周末活动", app.Find(".news-detail h2").TextContent);
+        Assert.Equal("活动", app.Find(".news-detail .nd-meta .k").TextContent);
+        Assert.Equal("11/15 00:00 → 11/17 06:30", app.Find(".news-detail .nd-meta time").TextContent);
+        Assert.Equal("掉落双倍", app.Find(".news-detail .notes").TextContent);
+        Click(app, ".news-detail .prompt-actions button");
+
+        ClickAt(app, ".tabs [role=tab]", 1);
+        ClickAt(app, ".feed li button", 1);
+
+        Assert.Equal("长期活动", app.Find(".news-detail h2").TextContent);
+        Assert.Equal("即日起 → 长期", app.Find(".news-detail .nd-meta time").TextContent);
+        Assert.Empty(app.FindAll(".news-detail .notes"));
+    }
+
+    [Fact]
     public void Changelog_page_shows_an_empty_state_and_a_retryable_failure()
     {
         var empty = this.Render();
@@ -428,6 +490,9 @@ public sealed class LauncherAppTests : IDisposable
 
     private static void ClickText(IRenderedComponent<LauncherApp> app, string selector, string text) =>
         app.InvokeAsync(() => app.FindAll(selector).Single(element => element.TextContent == text).Click()).GetAwaiter().GetResult();
+
+    private static void KeyDown(IRenderedComponent<LauncherApp> app, string selector, string key) =>
+        app.InvokeAsync(() => app.Find(selector).KeyDown(key: key)).GetAwaiter().GetResult();
 
     private static void Input(IRenderedComponent<LauncherApp> app, string selector, string value) =>
         app.InvokeAsync(() => app.Find(selector).Input(value)).GetAwaiter().GetResult();

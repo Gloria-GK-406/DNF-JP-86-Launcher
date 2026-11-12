@@ -11,10 +11,17 @@ public enum NewsKind
 }
 
 /// <summary>
-/// 资讯区的一条。<see cref="Featured"/> 只用于活动：进行中且勾选了首页轮播。
+/// 资讯区的一条。<see cref="Summary"/> 是公告正文或活动简介，纯文本。<see cref="Featured"/> 只用于活动：进行中且勾选了首页轮播。
 /// 活动可以不填起止时间，此时 <see cref="Date"/> 为空。
 /// </summary>
-public sealed record NewsItem(NewsKind Kind, string Title, string? Summary, DateOnly? Date, bool Featured = false);
+public sealed record NewsItem(NewsKind Kind, string Title, string? Summary, DateOnly? Date, bool Featured = false)
+{
+    /// <summary>活动开始时间（本地时间），详情浮层用；公告与未填开始时间的活动为空。</summary>
+    public DateTime? StartsAt { get; init; }
+
+    /// <summary>活动结束时间（本地时间），详情浮层用；公告与未填结束时间的活动为空。</summary>
+    public DateTime? EndsAt { get; init; }
+}
 
 /// <summary>更新日志条目的来源：游戏版本或启动器版本。</summary>
 public enum ChangelogKind
@@ -61,7 +68,11 @@ public sealed class GatewayContentFeed(IGatewayClient gateway) : ILauncherConten
                 item.Name,
                 string.IsNullOrEmpty(item.Summary) ? null : item.Summary,
                 item.StartsAt is { } starts ? LocalDate(starts) : null,
-                item.Carousel)),
+                item.Carousel)
+            {
+                StartsAt = item.StartsAt?.ToLocalTime().DateTime,
+                EndsAt = item.EndsAt?.ToLocalTime().DateTime,
+            }),
         ];
     }
 

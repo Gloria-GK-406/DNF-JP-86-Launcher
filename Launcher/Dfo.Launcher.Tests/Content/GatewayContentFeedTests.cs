@@ -20,7 +20,11 @@ public sealed class GatewayContentFeedTests
             ]),
             Events = new(
             [
-                new EventItem { Id = 5, Name = "轮播活动", Summary = "简介", StartsAt = new(2026, 11, 8, 12, 0, 0, Offset), Carousel = true },
+                new EventItem
+                {
+                    Id = 5, Name = "轮播活动", Summary = "简介", Carousel = true,
+                    StartsAt = new(2026, 11, 8, 12, 0, 0, Offset), EndsAt = new(2026, 11, 10, 18, 30, 0, Offset),
+                },
                 new EventItem { Id = 6, Name = "不限时活动", Summary = "", Carousel = false },
             ]),
         };
@@ -31,7 +35,11 @@ public sealed class GatewayContentFeedTests
         [
             new NewsItem(NewsKind.Notice, "新公告", "正文", new DateOnly(2026, 11, 10)),
             new NewsItem(NewsKind.Notice, "旧公告", "正文", new DateOnly(2026, 11, 1)),
-            new NewsItem(NewsKind.Event, "轮播活动", "简介", new DateOnly(2026, 11, 8), Featured: true),
+            new NewsItem(NewsKind.Event, "轮播活动", "简介", new DateOnly(2026, 11, 8), Featured: true)
+            {
+                StartsAt = new DateTime(2026, 11, 8, 12, 0, 0),
+                EndsAt = new DateTime(2026, 11, 10, 18, 30, 0),
+            },
             new NewsItem(NewsKind.Event, "不限时活动", null, null),
         ], news);
     }
