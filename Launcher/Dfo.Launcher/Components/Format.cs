@@ -36,6 +36,11 @@ internal static class Format
 
     public static string LongDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    /// <summary>活动起止时间，写法与运营后台活动看板一致：缺开始为"即日起"，缺结束为"长期"。</summary>
+    public static string EventPeriod(DateTime? startsAt, DateTime? endsAt) =>
+        $"{startsAt?.ToString("MM/dd HH:mm", CultureInfo.InvariantCulture) ?? "即日起"} → "
+        + (endsAt?.ToString("MM/dd HH:mm", CultureInfo.InvariantCulture) ?? "长期");
+
     public static (string Label, string Css) Kind(NewsKind kind) => kind switch
     {
         NewsKind.Event => ("活动", "e"),

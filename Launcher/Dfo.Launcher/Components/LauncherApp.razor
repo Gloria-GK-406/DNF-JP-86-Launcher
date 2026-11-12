@@ -41,18 +41,21 @@
             break;
         default:
             <section class="home">
-                <NewsPanel OnShowAll="() => view = LauncherView.Changelog" />
+                <NewsPanel OnOpen="item => openedNews = item" />
                 <AccountCard />
             </section>
             break;
     }
 
     <ActionBar OnShowChangelog="() => view = LauncherView.Changelog" />
+    @* 详情浮层放在整窗一层（资讯区所在的 .home 层级低于底栏）；排在内容提示之前，两者同时出现时内容提示在上。 *@
+    <NewsDetail Item="openedNews" OnClose="() => openedNews = null" />
     <ContentPrompt />
 </div>
 
 @code {
     private LauncherView view = LauncherView.Home;
+    private NewsItem? openedNews;
 
     protected override Task OnInitializedAsync() => Shell.InitializeAsync();
 }

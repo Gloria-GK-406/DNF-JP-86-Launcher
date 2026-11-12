@@ -1,0 +1,52 @@
+@* 公告 / 活动详情：盖住整窗的居中浮层。点遮罩、关闭按钮或按 Esc 关闭。正文按纯文本显示，保留换行。 *@
+
+@if (Item is { } item)
+{
+    var kind = Format.Kind(item.Kind);
+    <div class="prompt-mask" @onclick="Close">
+        <div class="prompt news-detail" role="dialog" aria-modal="true" aria-labelledby="news-detail-title" tabindex="-1"
+             @ref="dialog" @onclick:stopPropagation="true" @onkeydown="OnKeyDown">
+            <div class="nd-meta">
+                <span class="k @kind.Css">@kind.Label</span>
+                <time>@(item.Kind == NewsKind.Event ? Format.EventPeriod(item.StartsAt, item.EndsAt) : item.Date is { } date ? Format.LongDate(date) : null)</time>
+            </div>
+            <h2 id="news-detail-title">@item.Title</h2>
+            @if (item.Summary is not null)
+            {
+                <p class="notes">@item.Summary</p>
+            }
+            <div class="prompt-actions">
+                <button class="act" @onclick="Close">关闭</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ElementReference dialog;
+    private NewsItem? focused;
+
+    [Parameter]
+    public NewsItem? Item { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // 打开时把焦点移进浮层，Esc 才能生效。
+        if (Item is not null && !ReferenceEquals(Item, focused))
+        {
+            focused = Item;
+            await dialog.FocusAsync();
+        }
+        else if (Item is null)
+        {
+            focused = null;
+        }
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private Task OnKeyDown(KeyboardEventArgs args) => args.Key == "Escape" ? Close() : Task.CompletedTask;
+}

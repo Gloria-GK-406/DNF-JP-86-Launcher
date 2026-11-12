@@ -8,7 +8,7 @@
             @for (var i = 0; i < featured.Count; i++)
             {
                 var item = featured[i];
-                <div class="slide @(i == slide ? "on" : null)">
+                <div class="slide @(i == slide ? "on" : null)" @onclick="() => OnOpen.InvokeAsync(item)">
                     <span class="tag">@Format.Kind(item.Kind).Label</span>
                     <h3>@item.Title</h3>
                     @if (item.Summary is not null)
@@ -23,7 +23,7 @@
                     @for (var i = 0; i < featured.Count; i++)
                     {
                         var index = i;
-                        <button class="@(index == slide ? "on" : null)" aria-label="第 @(index + 1) 张" @onclick="() => slide = index"></button>
+                        <button class="@(index == slide ? "on" : null)" aria-label="第 @(index + 1) 张" @onclick="() => slide = index" @onclick:stopPropagation="true"></button>
                     }
                 </div>
             }
@@ -35,7 +35,6 @@
             {
                 <button role="tab" aria-selected="@(tab == selectedTab ? "true" : "false")" @onclick="() => selectedTab = tab">@tab</button>
             }
-            <button class="more" @onclick="OnShowAll">全部 ›</button>
         </div>
         @{ var visible = Visible().Take(5).ToList(); }
         @if (failed)
@@ -52,7 +51,7 @@
                 @foreach (var item in visible)
                 {
                     var kind = Format.Kind(item.Kind);
-                    <li><span class="k @kind.Css">@kind.Label</span><span title="@item.Title">@item.Title</span><time>@Format.ShortDate(item.Date)</time></li>
+                    <li><button type="button" @onclick="() => OnOpen.InvokeAsync(item)"><span class="k @kind.Css">@kind.Label</span><span title="@item.Title">@item.Title</span><time>@Format.ShortDate(item.Date)</time></button></li>
                 }
             </ul>
         }
@@ -70,8 +69,9 @@
     private bool failed;
     private Timer? timer;
 
+    /// <summary>点列表行或轮播卡：打开这一条的详情。</summary>
     [Parameter]
-    public EventCallback OnShowAll { get; set; }
+    public EventCallback<NewsItem> OnOpen { get; set; }
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
