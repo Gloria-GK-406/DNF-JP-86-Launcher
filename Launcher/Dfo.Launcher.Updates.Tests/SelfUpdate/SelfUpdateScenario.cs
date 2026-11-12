@@ -27,6 +27,7 @@ internal sealed class SelfUpdateScenario : IAsyncDisposable
 
     private readonly TempDirectory root = new("dfo-selfupdate-tests");
     private readonly List<ProcessStartInfo> started = [];
+    private readonly List<LauncherDownloadRequest> linkRequests = [];
     private string? launcherManifest;
     private MockCdn cdn = null!;
 
@@ -168,6 +169,38 @@ internal sealed class SelfUpdateScenario : IAsyncDisposable
 
     public void Serve(string? manifestJson) => this.launcherManifest = manifestJson;
 
+    /// <summary>
+    /// 非空时网关实现安装包签发接口（<see cref="GatewayRoutes.LauncherDownload"/>）：参数是请求体与当前启动器配置，返回响应。
+    /// 为空时这个接口回 404 <c>not_found</c>，与没有这个接口的旧网关相同。
+    /// </summary>
+    public Func<LauncherDownloadRequest, LauncherManifest?, HttpResponseMessage>? LauncherLinks { get; set; }
+
+    /// <summary>网关收到的安装包签发请求，按收到的顺序。</summary>
+    public IReadOnlyList<LauncherDownloadRequest> LinkRequests
+    {
+        get
+        {
+            lock (this.linkRequests)
+            {
+                return [.. this.linkRequests];
+            }
+        }
+    }
+
+    /// <summary>
+    /// 让网关为当前启动器配置签发链接：配置里的地址加 <c>?sign=&lt;序号&gt;</c>，有效期 <paramref name="lifetime"/>（默认 10 分钟）。
+    /// </summary>
+    public void SignLinks(TimeSpan? lifetime = null)
+    {
+        var issued = 0;
+        this.LauncherLinks = (request, manifest) =>
+        {
+            var url = manifest!.Url + "?sign=" + Interlocked.Increment(ref issued).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var body = new LauncherDownloadResponse(manifest.Version, url, DateTimeOffset.UtcNow + (lifetime ?? TimeSpan.FromMinutes(10)));
+            return StubGatewayHandler.Json(HttpStatusCode.OK, JsonSerializer.Serialize(body, ContractJson.Options));
+        };
+    }
+
     public LauncherSelfUpdater CreateUpdater(
         string? appDirectory = null,
         UpdateTrust? trust = null,
@@ -248,6 +281,23 @@ internal sealed class SelfUpdateScenario : IAsyncDisposable
 
     private HttpResponseMessage RespondGateway(HttpRequestMessage request)
     {
+        if (request.RequestUri!.AbsolutePath.EndsWith("/" + GatewayRoutes.LauncherDownload, StringComparison.Ordinal)
+            && this.LauncherLinks is { } links)
+        {
+            var body = JsonSerializer.Deserialize<LauncherDownloadRequest>(
+                request.Content!.ReadAsStringAsync().GetAwaiter().GetResult(),
+                ContractJson.Options)!;
+            lock (this.linkRequests)
+            {
+                this.linkRequests.Add(body);
+            }
+
+            var manifest = this.launcherManifest is { } current
+                ? JsonSerializer.Deserialize<LauncherManifest>(current, ContractJson.Options)
+                : null;
+            return links(body, manifest);
+        }
+
         if (!request.RequestUri!.AbsolutePath.EndsWith("/" + GatewayRoutes.Launcher, StringComparison.Ordinal))
         {
             return StubGatewayHandler.Json(HttpStatusCode.NotFound, """{"code":"not_found","message":"x"}""");

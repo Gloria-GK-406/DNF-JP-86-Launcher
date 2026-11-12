@@ -33,6 +33,7 @@ public static class PublicApi
         routes.MapGet(GatewayRoutes.Launcher, (LauncherVersionService versions) => Manifest(versions.GetEffective()?.ManifestJson, "启动器"));
         routes.MapGet(GatewayRoutes.Changelog, GetChangelog);
         routes.MapPost(GatewayRoutes.Downloads, IssueDownloadsAsync);
+        routes.MapPost(GatewayRoutes.LauncherDownload, IssueLauncherDownloadAsync);
         routes.MapPost(GatewayRoutes.Register, (HttpContext context, GatewayStatusService status, GameServerClient client) =>
             ForwardAsync(context, status, client, GameServerRoutes.RegisterPath));
         routes.MapPost(GatewayRoutes.Login, (HttpContext context, GatewayStatusService status, GameServerClient client) =>
@@ -123,18 +124,29 @@ public static class PublicApi
     }
 
     /// <summary>签发下载链接（<see cref="DownloadService"/>）。维护中照常签发。</summary>
-    private static async Task<IResult> IssueDownloadsAsync(HttpContext context, DownloadService downloads)
+    private static Task<IResult> IssueDownloadsAsync(HttpContext context, DownloadService downloads) =>
+        IssueAsync<DownloadLinksRequest, DownloadLinksResponse>(context, MaxDownloadRequestBytes, downloads.Issue);
+
+    /// <summary>签发启动器安装包的下载链接（<see cref="DownloadService.IssueLauncher"/>）。维护中照常签发。</summary>
+    private static Task<IResult> IssueLauncherDownloadAsync(HttpContext context, DownloadService downloads) =>
+        IssueAsync<LauncherDownloadRequest, LauncherDownloadResponse>(context, MaxCredentialsBytes, downloads.IssueLauncher);
+
+    private static async Task<IResult> IssueAsync<TRequest, TResponse>(
+        HttpContext context,
+        int limit,
+        Func<string, TRequest?, TResponse> issue)
+        where TRequest : class
     {
-        var body = await ReadBodyAsync(context.Request, MaxDownloadRequestBytes, context.RequestAborted).ConfigureAwait(false);
+        var body = await ReadBodyAsync(context.Request, limit, context.RequestAborted).ConfigureAwait(false);
         if (body is null)
         {
             return Error(StatusCodes.Status413PayloadTooLarge, ApiErrorCodes.InvalidRequest, "请求体过大。");
         }
 
-        DownloadLinksRequest? request;
+        TRequest? request;
         try
         {
-            request = System.Text.Json.JsonSerializer.Deserialize<DownloadLinksRequest>(body, ContractJson.Options);
+            request = System.Text.Json.JsonSerializer.Deserialize<TRequest>(body, ContractJson.Options);
         }
         catch (System.Text.Json.JsonException)
         {
@@ -143,7 +155,7 @@ public static class PublicApi
 
         try
         {
-            return Json(downloads.Issue(ClientIp(context) ?? "unknown", request));
+            return Json(issue(ClientIp(context) ?? "unknown", request));
         }
         catch (DownloadRejectedException rejected)
         {

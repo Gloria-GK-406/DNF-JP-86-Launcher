@@ -152,6 +152,8 @@ public sealed class ObjectLinksTests
             return Task.FromResult(new GatewayResult<DownloadLinksResponse>(new DownloadLinksResponse(this.Clock.GetUtcNow() + this.Lifetime, links)));
         }
 
+        public Task<GatewayResult<LauncherDownloadResponse>> RequestLauncherDownloadAsync(LauncherDownloadRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<GatewayResult<GatewayStatus>> GetStatusAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<GatewayResult<IReadOnlyList<NoticeItem>>> GetNoticesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

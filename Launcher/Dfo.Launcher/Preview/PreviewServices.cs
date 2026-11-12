@@ -192,6 +192,9 @@ public static class PreviewServices
         public Task<GatewayResult<DownloadLinksResponse>> RequestDownloadLinksAsync(DownloadLinksRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(new GatewayResult<DownloadLinksResponse>(null, ApiErrorCodes.DownloadSigningDisabled, "预览不签发下载链接。", null, 404));
 
+        public Task<GatewayResult<LauncherDownloadResponse>> RequestLauncherDownloadAsync(LauncherDownloadRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new GatewayResult<LauncherDownloadResponse>(null, ApiErrorCodes.DownloadSigningDisabled, "预览不签发下载链接。", null, 404));
+
         public void Dispose()
         {
         }

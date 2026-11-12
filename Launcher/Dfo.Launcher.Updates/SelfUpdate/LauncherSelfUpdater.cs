@@ -5,6 +5,7 @@ using Dfo.Launcher.Contracts;
 using Dfo.Launcher.Contracts.Gateway;
 using Dfo.Launcher.Contracts.Manifests;
 using Dfo.Launcher.Contracts.Signing;
+using Dfo.Launcher.Updates.Content;
 using Dfo.Launcher.Updates.Gateway;
 
 namespace Dfo.Launcher.Updates.SelfUpdate;
@@ -171,7 +172,11 @@ public sealed class LauncherSelfUpdater
     /// <summary>
     /// 准备新版本（状态须为 <see cref="LauncherSelfUpdateState.UpdateRequired"/> 或 <see cref="LauncherSelfUpdateState.Failed"/>）：
     /// <list type="number">
-    /// <item>下载安装包到 <c>launcher/staging/&lt;sha256&gt;.zip.part</c>，支持续传，重试 3 次；</item>
+    /// <item>下载安装包到 <c>launcher/staging/&lt;sha256&gt;.zip.part</c>，支持续传，重试 3 次。下载地址先向网关申请
+    /// （<see cref="GatewayLauncherPackageLinks"/>，私有存储桶的签名链接），网关没有启用签发时用启动器配置里的 <c>url</c>；
+    /// 额度用完报 <see cref="DownloadErrors.QuotaExceeded"/>（<see cref="LauncherSelfUpdateState.Failed"/>），
+    /// 网关的有效版本已经变了报 <see cref="LauncherSelfUpdateErrors.VersionChanged"/>
+    /// （<see cref="LauncherSelfUpdateState.GatewayError"/>，丢掉目标版本，等下次检查）；</item>
     /// <item>校验大小与 sha256，不符就删掉，报 <see cref="LauncherSelfUpdateErrors.PackageInvalid"/>；</item>
     /// <item>解压到 <c>launcher/app-&lt;v&gt;.tmp/</c>：有越界条目（zip-slip）、文件与目录同名、解压后总大小超过上限
     /// （见 <see cref="LauncherPackageExtractor"/>）就整体失败，删掉暂存包，报 <see cref="LauncherSelfUpdateErrors.PackageInvalid"/>；</item>
@@ -209,8 +214,9 @@ public sealed class LauncherSelfUpdater
             });
             var relay = new Relay(this, progress);
             var staged = this.GetStagedPackagePath(manifest);
+            var links = new GatewayLauncherPackageLinks(this.gateway, manifest, this.options.TimeProvider);
             var outcome = await this.downloader
-                .DownloadAsync(new Uri(manifest.Url), manifest.Size, manifest.Sha256, staged, relay, cancellationToken)
+                .DownloadAsync(links, manifest.Size, manifest.Sha256, staged, relay, cancellationToken)
                 .ConfigureAwait(false);
             switch (outcome)
             {
@@ -228,6 +234,19 @@ public sealed class LauncherSelfUpdater
             this.Publish(this.Next(LauncherSelfUpdateState.UpdateRequired) with { TargetVersion = manifest.Version });
             cancellationToken.ThrowIfCancellationRequested();
             throw;
+        }
+        catch (DownloadLinkException rejected) when (rejected.Code == LauncherSelfUpdateErrors.VersionChanged)
+        {
+            this.SetTarget(null);
+            return this.Publish(this.Next(LauncherSelfUpdateState.GatewayError) with
+            {
+                ErrorCode = rejected.Code,
+                Message = rejected.Message,
+            });
+        }
+        catch (DownloadLinkException rejected)
+        {
+            return this.Fail(manifest, rejected.Code, rejected.Message);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
