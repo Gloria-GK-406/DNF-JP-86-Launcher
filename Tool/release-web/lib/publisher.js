@@ -46,10 +46,13 @@ export async function listVersions(cos) {
   return result.sort((a, b) => compareVersions(b.version, a.version));
 }
 
-/** 网关当前对外的游戏版本号；没配网关地址时返回 undefined。网关不可达时抛错。 */
-export async function gatewayCurrentVersion(gatewayUrl) {
+/**
+ * 网关当前对外的版本号：endpoint 为 content（游戏）或 launcher（启动器）。
+ * 没配网关地址时返回 undefined；网关还没有版本时返回 null；网关不可达时抛错。
+ */
+export async function gatewayCurrentVersion(gatewayUrl, endpoint = 'content') {
   if (!gatewayUrl) return undefined;
-  const url = new URL('api/launcher/v2/content', gatewayUrl.endsWith('/') ? gatewayUrl : gatewayUrl + '/');
+  const url = new URL(`api/launcher/v2/${endpoint}`, gatewayUrl.endsWith('/') ? gatewayUrl : gatewayUrl + '/');
   let res;
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(10_000) });

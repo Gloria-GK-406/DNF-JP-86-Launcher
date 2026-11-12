@@ -1,7 +1,7 @@
 {
   "name": "dfo-release-web",
   "private": true,
-  "description": "游戏内容发布工具：上传客户端到腾讯云 COS 并生成签名版本文件",
+  "description": "发布工具：上传游戏内容或启动器到腾讯云 COS，并生成签名的版本文件或启动器配置",
   "type": "module",
   "engines": {
     "node": ">=22.15"
