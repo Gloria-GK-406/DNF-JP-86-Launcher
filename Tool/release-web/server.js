@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 游戏内容发布工具的本机服务。只监听 127.0.0.1；启动时生成一次性令牌，放在打开的页面地址里（?token=），
+// 发布工具（游戏内容与启动器）的本机服务。只监听 127.0.0.1；启动时生成一次性令牌，放在打开的页面地址里（?token=），
 // 接口只接受带令牌、Host 是本机地址的请求，防止其他网页借浏览器调用它（含 DNS 重绑定）。
 // 页面通过 /api/events 长连接接收进度；所有页面断开 10 秒后自动退出。上传进行中不退出，传完再退。
 //
@@ -14,6 +14,14 @@ import { fileURLToPath } from 'node:url';
 import { CosClient, CosError } from './lib/cos.js';
 import { deleteVersion, inspectSource, listVersions, localManifestPath, manifestKey, PublishJob, defaultObjectBase } from './lib/publisher.js';
 import { loadSigningKey } from './lib/content.js';
+import {
+  deleteLauncherVersion,
+  inspectLauncherSource,
+  LauncherPublishJob,
+  launcherManifestKey,
+  listLauncherVersions,
+  localLauncherManifestPath,
+} from './lib/launcher.js';
 import { pick } from './lib/dialogs.js';
 import * as store from './lib/store.js';
 
@@ -129,6 +137,13 @@ async function serveStatic(res, pathname) {
   }
 }
 
+/** 发布类别：content（游戏内容，默认）或 launcher（启动器）。 */
+function kindOf(value) {
+  const kind = value ?? 'content';
+  if (kind !== 'content' && kind !== 'launcher') throw new Error(`未知的发布类别“${kind}”。`);
+  return kind;
+}
+
 function requireConnection() {
   if (!cos) throw Object.assign(new Error('还没有连接存储桶。'), { status: 409 });
   return cos;
@@ -176,22 +191,28 @@ const routes = {
   },
 
   'POST /api/settings': async (body) => {
-    const allowed = ['gatewayUrl', 'keyPath', 'source'];
+    const allowed = ['gatewayUrl', 'keyPath', 'source', 'launcherSource'];
     return store.saveSettings(Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k))));
   },
 
-  'GET /api/versions': async () => ({ versions: await listVersions(requireConnection()) }),
+  'GET /api/versions': async (query) =>
+    ({ versions: await (kindOf(query.kind) === 'launcher' ? listLauncherVersions : listVersions)(requireConnection()) }),
 
   'POST /api/key': async (body) => ({ publicKey: (await loadSigningKey(body.keyPath)).publicKey }),
 
   'POST /api/pick': async (body) => {
-    const titles = { folder: '选择客户端目录', key: '选择签名私钥' };
+    const titles = { folder: '选择客户端目录', 'launcher-folder': '选择启动器发布目录', key: '选择签名私钥' };
     if (!titles[body.kind]) throw new Error('未知的选择类型。');
-    return pick(body.kind, { title: titles[body.kind], initial: body.initial || undefined });
+    const dialog = body.kind === 'launcher-folder' ? 'folder' : body.kind;
+    return pick(dialog, { title: titles[body.kind], initial: body.initial || undefined });
   },
 
   'POST /api/inspect': async (body) => {
     const source = String(body.source ?? '').trim();
+    if (kindOf(body.kind) === 'launcher') {
+      if (!source) throw new Error('请选择启动器发布目录。');
+      return inspectLauncherSource(source);
+    }
     if (!source) throw new Error('请选择客户端目录。');
     return inspectSource(source);
   },
@@ -202,14 +223,17 @@ const routes = {
     const client = requireConnection();
     if (job?.running) throw Object.assign(new Error('已有上传在进行。'), { status: 409 });
     if (busy) throw Object.assign(new Error('删除进行中。'), { status: 409 });
-    await store.saveSettings({ keyPath: body.keyPath, source: body.source });
-    job = new PublishJob({
-      cos: client,
-      source: body.source,
-      version: body.version?.trim(),
-      keyPath: body.keyPath,
-      objectBase: body.objectBase?.trim() || undefined,
-    });
+    const launcher = kindOf(body.kind) === 'launcher';
+    await store.saveSettings(launcher ? { keyPath: body.keyPath, launcherSource: body.source } : { keyPath: body.keyPath, source: body.source });
+    job = launcher
+      ? new LauncherPublishJob({ cos: client, source: body.source, version: body.version?.trim(), keyPath: body.keyPath })
+      : new PublishJob({
+          cos: client,
+          source: body.source,
+          version: body.version?.trim(),
+          keyPath: body.keyPath,
+          objectBase: body.objectBase?.trim() || undefined,
+        });
     job.on('progress', () => {
       scheduleProgress();
       consoleProgress();
@@ -238,9 +262,10 @@ const routes = {
     if (job?.running) throw Object.assign(new Error('上传进行中，不能删除。'), { status: 409 });
     if (busy) throw Object.assign(new Error('已有删除在进行。'), { status: 409 });
     const settings = await store.loadSettings();
+    const remove = kindOf(body.kind) === 'launcher' ? deleteLauncherVersion : deleteVersion;
     busy = { version: body.version, done: 0, total: 0 };
     try {
-      return await deleteVersion(client, body.version, {
+      return await remove(client, body.version, {
         gatewayUrl: settings.gatewayUrl,
         onProgress: (done, total) => {
           busy = { version: body.version, done, total };
@@ -273,16 +298,17 @@ async function handleApi(req, res, url) {
 
   if (url.pathname.startsWith('/api/manifest/')) {
     const version = decodeURIComponent(url.pathname.slice('/api/manifest/'.length));
+    const launcher = kindOf(url.searchParams.get('kind') ?? undefined) === 'launcher';
     const client = requireConnection();
     let text;
     try {
-      text = await readFile(localManifestPath(client.bucket, version), 'utf8');
+      text = await readFile((launcher ? localLauncherManifestPath : localManifestPath)(client.bucket, version), 'utf8');
     } catch {
-      text = await client.getText(manifestKey(version));
+      text = await client.getText((launcher ? launcherManifestKey : manifestKey)(version));
     }
     res.writeHead(200, {
       'content-type': 'application/json; charset=utf-8',
-      'content-disposition': `attachment; filename="content-${version}.json"`,
+      'content-disposition': `attachment; filename="${launcher ? 'launcher' : 'content'}-${version}.json"`,
       'cache-control': 'no-store',
     });
     res.end(text);
@@ -291,7 +317,7 @@ async function handleApi(req, res, url) {
 
   const handler = routes[`${req.method} ${url.pathname}`];
   if (!handler) return send(res, 404, { error: '未找到' });
-  const body = req.method === 'POST' ? await readJson(req) : {};
+  const body = req.method === 'POST' ? await readJson(req) : Object.fromEntries(url.searchParams);
   send(res, 200, await handler(body));
 }
 

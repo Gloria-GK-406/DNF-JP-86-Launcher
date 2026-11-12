@@ -1,6 +1,6 @@
-# 游戏内容发布工具（release-web）
+# 发布工具（release-web）
 
-在本机把客户端目录上传到腾讯云 COS（含轻量对象存储 Lighthouse 版），生成并签名版本文件。
+在本机把游戏内容或启动器上传到腾讯云 COS（含轻量对象存储 Lighthouse 版），生成并签名版本文件或启动器配置。
 
 - 代码：`Tool/release-web/`
 - 设计背景：[LauncherV2-COS-Distribution.md](LauncherV2-COS-Distribution.md) 第 5 节
@@ -53,7 +53,9 @@
 1. **连接存储桶**：填 SecretId、SecretKey、存储桶（带 APPID）、地域。
    - 连接时会先列目录，再写入并删除一个临时对象，确认读写权限都没问题。
    - 勾选"记住密钥"后，Windows 用 DPAPI（当前用户）加密保存在本机，macOS 存进钥匙串。
-2. **首页是版本列表**：存储桶根目录下，名字是合法版本号的文件夹就是一个版本。
+2. **首页是版本列表**，分「游戏内容」「启动器」两类，用列表左上角的标签切换；添加、续传、删除都作用于当前分类。
+   - 游戏内容：存储桶根目录下，名字是合法版本号的文件夹就是一个版本。
+   - 启动器：`launcher/` 下名字是合法版本号的文件夹，见下面的「启动器版本」。
    - 有版本文件的显示"已完成"，可以下载版本文件。
    - 没有版本文件的显示"未完成"（上传中断过），可以续传：会打开向导，并预先填好版本号。
    - 两种状态的版本都能删除。
@@ -70,7 +72,22 @@
       - 下方列出目录、内容和版本号，确认后点"上传"。
 
    objectBase 固定为 `https://<桶>.cos.<地域>.myqcloud.com/<版本>/objects/`。上传完成后，下载版本文件，到网关后台"添加版本"中提交。
-4. **设置**（顶栏）：网关地址，用于删除版本前核对网关当前版本；留空则不核对。
+4. **设置**（顶栏）：网关地址，用于删除版本前核对网关当前版本（游戏内容读 `/api/launcher/v2/content`，启动器读 `/api/launcher/v2/launcher`）；留空则不核对。
+
+## 启动器版本
+
+在「启动器」分类下添加版本，向导同样是三步：启动器发布目录、版本号、签名私钥。
+
+- **发布目录**：`dotnet publish Launcher/Dfo.Launcher -c Release -r win-x64 --self-contained false -p:Version=<版本> -p:LauncherSigningPublicKey=<公钥>` 的输出，再放进一份同版本的引导器 `DfoLauncher.exe`（`dotnet publish Launcher/Dfo.Launcher.Bootstrapper -c Release -r win-x64 -p:Version=<版本>`）。根下缺 `Dfo.Launcher.exe` 或 `DfoLauncher.exe` 时不能进入下一步。与游戏内容不同，扫描不跳过启动器保留区。
+- **存储桶布局**：
+  - `launcher/x.y.z/Dfo.Launcher-x.y.z-win-x64.zip`：安装包，由发布目录打包（Node 自带 zlib，deflate，UTF-8 文件名）；
+  - `launcher/x.y.z/launcher-x.y.z.json`：签名的启动器配置 `{version, url, sha256, size, signature}`，最后写入，有它才算"已完成"。
+- 安装包地址固定为 `https://<桶>.cos.<地域>.myqcloud.com/launcher/x.y.z/Dfo.Launcher-x.y.z-win-x64.zip`。上传前检查解压总大小不超过启动器的上限（安装包的 20 倍且不超过 2 GiB）。
+- 上传完成后点「下载启动器配置」，到网关后台启动器版本页提交。
+- 同一目录打出的 zip 逐字节相同（文件按路径排序、时间取文件的修改时间），重传得到同样的 sha256。
+- 对拍：`node test/launcher-crosscheck.mjs <Dfo.ReleaseTool.exe> <启动器发布目录>`，Node 打包的安装包交给 C# `releasetool launcher`，sha256、size 与签名必须与 Node 一致，并用 .NET 解包逐文件比对。
+
+**已知缺口**：启动器自更新是直接 GET 启动器配置里的 `url`，没有向网关申请签名链接；网关的下载签发也只覆盖游戏内容对象。存储桶是私有的，所以玩家端自更新下载安装包会得到 403（网关添加版本时的预检用网关自己的只读权限，不受影响）。在补上之前，要发布需要玩家自更新的启动器版本，得另想办法（例如只给 `launcher/*` 开公有读）。
 
 **系统选择窗口**由本机服务调起，网页本身拿不到本地路径：
 - **Windows：** 用 PowerShell 打开资源管理器样式的选择框，挂在一个置顶的隐藏窗口下，避免弹在浏览器后面。

@@ -74,6 +74,7 @@ function suggestNext(latest) {
 
 let versions = [];
 let settings = {};
+let kind = 'content'; // 当前分类：content（游戏内容）或 launcher（启动器）
 let jobRunning = false;
 let deleting = null;
 
@@ -159,7 +160,10 @@ settingsForm.addEventListener('submit', async (e) => {
 async function loadVersions() {
   setError($('versions-error'), null);
   try {
-    versions = (await api('GET', '/api/versions')).versions;
+    const listed = kind;
+    const result = (await api('GET', `/api/versions?kind=${listed}`)).versions;
+    if (listed !== kind) return;
+    versions = result;
     $('versions').replaceChildren(...versions.map(renderVersionRow));
     show($('versions-empty'), versions.length === 0);
   } catch (error) {
@@ -175,8 +179,8 @@ function renderVersionRow(v) {
   const actions = tr.cells[4];
   if (v.complete) {
     const a = document.createElement('a');
-    a.href = `/api/manifest/${encodeURIComponent(v.version)}?token=${token}`;
-    a.textContent = '下载版本文件';
+    a.href = `/api/manifest/${encodeURIComponent(v.version)}?kind=${kind}&token=${token}`;
+    a.textContent = kind === 'launcher' ? '下载启动器配置' : '下载版本文件';
     a.className = 'link';
     actions.append(a);
   } else {
@@ -197,11 +201,11 @@ function renderVersionRow(v) {
 }
 
 async function removeVersion(version) {
-  if (!confirm(`删除版本 ${version} 的全部文件？`)) return;
+  if (!confirm(`删除${kind === 'launcher' ? '启动器' : '版本'} ${version} 的全部文件？`)) return;
   deleting = version;
   await loadVersions();
   try {
-    await api('POST', '/api/delete', { version });
+    await api('POST', '/api/delete', { kind, version });
   } catch (error) {
     alert(error.message);
   } finally {
@@ -211,6 +215,17 @@ async function removeVersion(version) {
 }
 
 $('btn-refresh').addEventListener('click', loadVersions);
+
+for (const tab of document.querySelectorAll('.tabs [data-kind]')) {
+  tab.addEventListener('click', () => {
+    if (kind === tab.dataset.kind) return;
+    kind = tab.dataset.kind;
+    for (const t of document.querySelectorAll('.tabs [data-kind]')) t.setAttribute('aria-selected', String(t === tab));
+    versions = [];
+    $('versions').replaceChildren();
+    loadVersions();
+  });
+}
 $('btn-add').addEventListener('click', () => openWizard());
 
 // ---------- 添加新版本：三步向导 ----------
@@ -232,7 +247,8 @@ function openWizard(resumeVersion) {
   step = 1;
   sourceInfo = null;
   keyInfo = null;
-  wf.source.value = settings.source ?? '';
+  $('step-source').textContent = kind === 'launcher' ? '启动器目录' : '客户端目录';
+  wf.source.value = (kind === 'launcher' ? settings.launcherSource : settings.source) ?? '';
   wf.version.value = presetVersion ?? suggestNext(latestVersion());
   wf.keyPath.value = settings.keyPath ?? '';
   for (const id of ['source-summary', 'source-error', 'version-note', 'version-error', 'key-summary', 'key-error', 'wizard-error']) setText($(id), '');
@@ -298,7 +314,7 @@ async function inspectSource() {
   const seq = ++inspectSeq;
   setText($('source-summary'), '正在检查目录…');
   try {
-    const info = await api('POST', '/api/inspect', { source: path });
+    const info = await api('POST', '/api/inspect', { kind, source: path });
     if (seq !== inspectSeq) return;
     if (info.errorCount > 0) {
       setText($('source-summary'), '');
@@ -306,7 +322,8 @@ async function inspectSource() {
       return;
     }
     sourceInfo = { path, ...info };
-    setText($('source-summary'), `${info.files.toLocaleString()} 个文件 · ${formatBytes(info.bytes)}${info.hasPvf ? '' : ' · 没有 Script.pvf'}`);
+    const pvfNote = kind === 'content' && !info.hasPvf ? ' · 没有 Script.pvf' : '';
+    setText($('source-summary'), `${info.files.toLocaleString()} 个文件 · ${formatBytes(info.bytes)}${pvfNote}`);
   } catch (error) {
     if (seq !== inspectSeq) return;
     setText($('source-summary'), '');
@@ -316,7 +333,7 @@ async function inspectSource() {
 }
 
 $('btn-pick-folder').addEventListener('click', async () => {
-  if (await pickPath('folder', wf.source)) inspectSource();
+  if (await pickPath(kind === 'launcher' ? 'launcher-folder' : 'folder', wf.source)) inspectSource();
 });
 wf.source.addEventListener('change', inspectSource);
 
@@ -400,11 +417,12 @@ $('btn-upload').addEventListener('click', async () => {
   $('btn-upload').disabled = true;
   try {
     const job = await api('POST', '/api/publish', {
+      kind,
       source: sourceInfo.path,
       version: wf.version.value.trim(),
       keyPath: keyInfo.path,
     });
-    settings = { ...settings, source: sourceInfo.path, keyPath: keyInfo.path };
+    settings = { ...settings, [kind === 'launcher' ? 'launcherSource' : 'source']: sourceInfo.path, keyPath: keyInfo.path };
     wizard.close();
     $('job-log').replaceChildren();
     renderJob(job);
@@ -419,6 +437,7 @@ $('btn-upload').addEventListener('click', async () => {
 const PHASES = {
   preparing: '准备',
   scanning: '扫描目录',
+  packing: '打包',
   uploading: '上传中',
   signing: '签名',
   done: '已完成',
@@ -431,10 +450,12 @@ let lastPhase = null;
 function renderJob(s) {
   show($('job'), true);
   const running = s.finishedAt === null;
-  $('job-title').textContent = `上传 ${s.version} · ${PHASES[s.phase] ?? s.phase}`;
+  $('job-title').textContent = `上传${s.kind === 'launcher' ? '启动器' : ''} ${s.version} · ${PHASES[s.phase] ?? s.phase}`;
   show($('btn-cancel'), running);
   show($('btn-job-close'), !running);
-  $('job-bar').value = s.totalBytes ? s.readBytes / s.totalBytes : running ? 0 : 1;
+  // 启动器先打包再上传一个安装包：上传阶段按已上传字节显示进度。
+  const uploadingPackage = s.kind === 'launcher' && s.phase === 'uploading' && s.packageSize;
+  $('job-bar').value = uploadingPackage ? s.uploadedBytes / s.packageSize : s.totalBytes ? s.readBytes / s.totalBytes : running ? 0 : 1;
   $('job-files').textContent = `${s.doneFiles.toLocaleString()} / ${s.totalFiles.toLocaleString()}`;
   $('job-read').textContent = `${formatBytes(s.readBytes)} / ${formatBytes(s.totalBytes)}`;
   const elapsed = (s.finishedAt ?? Date.now()) - s.startedAt;

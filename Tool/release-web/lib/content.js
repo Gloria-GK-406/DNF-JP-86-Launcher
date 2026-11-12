@@ -34,7 +34,9 @@ function isMacMetadata(name) {
  *   - 版本文件里的路径统一为 Unicode NFC（macOS 可能给出分解形式，Windows 上会变成另一个文件名）；
  *   - 跳过 .DS_Store 与 ._* 元数据文件。
  */
-export async function scanSource(root, protect) {
+export async function scanSource(root, protect, { skipLauncherReserved = true } = {}) {
+  // 打包启动器目录时不跳过保留区：启动器包里本来就要带 DfoLauncher.exe（对应 C# SourceScanner 的 skipLauncherReserved）。
+  const reserved = skipLauncherReserved ? isLauncherReserved : () => false;
   const info = await stat(root).catch(() => null);
   if (!info || !info.isDirectory()) throw new Error(`源目录不存在：${root}`);
   const files = [];
@@ -47,10 +49,10 @@ export async function scanSource(root, protect) {
       const entry = await lstat(full);
       if (entry.isSymbolicLink()) throw new Error(`源目录中有符号链接或联接点，拒绝发布：${full}`);
       if (entry.isDirectory()) {
-        if (protect.isProtectedDirectory(relative) || isLauncherReserved(relative)) continue;
+        if (protect.isProtectedDirectory(relative) || reserved(relative)) continue;
         await walk(full, relative + '/');
       } else if (entry.isFile()) {
-        if (protect.isProtected(relative) || isLauncherReserved(relative)) continue;
+        if (protect.isProtected(relative) || reserved(relative)) continue;
         files.push({ path: relative, fullPath: full, size: entry.size });
       }
     }

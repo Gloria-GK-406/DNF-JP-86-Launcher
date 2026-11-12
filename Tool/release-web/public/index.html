@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>游戏内容发布</title>
+<title>版本发布</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header>
-  <h1>游戏内容发布</h1>
+  <h1>版本发布</h1>
   <div id="conn-info" class="header-actions" hidden>
     <span id="conn-label" class="muted"></span>
     <button type="button" id="btn-settings" class="link">设置</button>
@@ -59,7 +59,10 @@
 
     <div class="card">
       <div class="row-between">
-        <h2>版本</h2>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-kind="content" aria-selected="true">游戏内容</button>
+          <button type="button" role="tab" data-kind="launcher" aria-selected="false">启动器</button>
+        </div>
         <div class="toolbar">
           <button type="button" id="btn-refresh">刷新</button>
           <button type="button" id="btn-add" class="primary">添加新版本</button>
@@ -78,7 +81,7 @@
 <dialog id="wizard">
   <form method="dialog" id="wizard-form" autocomplete="off">
     <ol class="steps">
-      <li data-step="1">客户端目录</li>
+      <li data-step="1" id="step-source">客户端目录</li>
       <li data-step="2">版本号</li>
       <li data-step="3">签名私钥</li>
     </ol>

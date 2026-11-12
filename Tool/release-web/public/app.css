@@ -29,6 +29,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: var(--bg);
@@ -94,6 +95,9 @@ button.picker:hover { border-color: var(--accent); background: var(--accent-soft
 .row-between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 12px; }
 .row-between h2 { margin: 0; }
 .toolbar { display: flex; gap: 8px; }
+.tabs { display: flex; gap: 4px; }
+.tabs button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 16px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: normal; }
