@@ -153,13 +153,13 @@ internal sealed class ContentScenario : IAsyncDisposable
     public ContentUpdater CreateUpdater(
         IGameProcessProbe? probe = null,
         ObjectDownloaderOptions? options = null,
-        long repairConfirmBytes = ContentUpdater.DefaultRepairConfirmBytes) =>
+        long repairLimitBytes = ContentUpdater.DefaultRepairLimitBytes) =>
         new(
             this.GameDirectory,
             new ContentUpdateChecker(this.Gateway.CreateClient(), this.Trust),
             this.CreateDownloader(options),
             new ContentApplier(probe ?? new StubProbe()),
-            repairConfirmBytes: repairConfirmBytes);
+            repairLimitBytes: repairLimitBytes);
 
     /// <summary>游戏目录快照，不含 staging（下载只写 staging）。</summary>
     public SortedDictionary<string, string> GameSnapshot()

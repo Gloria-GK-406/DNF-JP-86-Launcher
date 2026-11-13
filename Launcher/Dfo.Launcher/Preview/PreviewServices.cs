@@ -19,7 +19,7 @@ namespace Dfo.Launcher.Preview;
 /// <c>--preview[=scenario]</c>: runs the real UI against in-memory fakes and sample content, so the
 /// layout can be reviewed without a server. Nothing is read from or written to disk, and no game starts.
 /// Scenarios: <c>ready</c> (default), <c>update</c>, <c>downloading</c>, <c>offline</c>, <c>banner</c>,
-/// <c>maintenance</c>, <c>pvf</c>, <c>repair</c>（没有版本信息，重建）, <c>largerepair</c>（重建后下载量大，需要确认）,
+/// <c>maintenance</c>, <c>pvf</c>, <c>repair</c>（没有版本信息，重建）, <c>largerepair</c>（重建后下载量超过上限，拒绝下载）,
 /// <c>notgame</c>（不是游戏目录）.
 /// </summary>
 public sealed record PreviewOptions(string Scenario)
@@ -307,7 +307,12 @@ public static class PreviewServices
             {
                 this.downloaded = 0;
                 this.End();
-                return this.Publish(Available() with { InstalledVersion = null, RequiresConfirmation = true });
+                return this.Publish(new ContentStatus(
+                    ContentUpdaterState.RepairTooLarge,
+                    TargetVersion: Target,
+                    DownloadBytes: 1_850_000_000,
+                    DownloadFiles: 96,
+                    Message: ContentUpdater.RepairTooLargeMessage(ContentUpdater.DefaultRepairLimitBytes)));
             }
 
             this.downloaded = TotalBytes - 24_000_000;

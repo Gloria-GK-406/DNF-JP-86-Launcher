@@ -15,12 +15,11 @@
                         <button class="act" @onclick="() => Shell.AcceptPromptAsync()">重建版本信息</button>
                     </div>
                     break;
-                case ContentPromptKind.LargeRepair:
+                case ContentPromptKind.RepairTooLarge:
                     <h2 id="prompt-title">需要下载 @Format.Megabytes(content.DownloadBytes)</h2>
-                    <p>@content.DownloadFiles 个文件缺失或与最新版本 <span class="ver">@content.TargetVersion</span> 不一致。缺失较多时，建议从网盘下载完整客户端。</p>
+                    <p>@content.DownloadFiles 个文件缺失或与最新版本 <span class="ver">@content.TargetVersion</span> 不一致，@content.Message</p>
                     <div class="prompt-actions">
-                        <button class="later" @onclick="Shell.DismissPrompt">取消</button>
-                        <button class="act" @onclick="() => Shell.AcceptPromptAsync()">继续下载</button>
+                        <button class="act" @onclick="Shell.DismissPrompt">知道了</button>
                     </div>
                     break;
                 default:
