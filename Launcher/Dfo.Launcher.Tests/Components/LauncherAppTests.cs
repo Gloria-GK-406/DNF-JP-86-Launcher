@@ -394,19 +394,25 @@ public sealed class LauncherAppTests : IDisposable
     }
 
     [Fact]
-    public void Rebuild_prompt_starts_the_rebuild_and_a_large_result_asks_to_continue()
+    public void Rebuild_prompt_starts_the_rebuild_and_a_result_over_the_limit_points_to_the_full_client()
     {
         this.harness.Content.CheckResult = new(ContentUpdaterState.NeedsRepair, TargetVersion: "0.2.13", Message: "没有找到版本信息", RepairReason: RepairReason.MissingInstalled);
-        this.harness.Content.RepairResult = new(ContentUpdaterState.UpdateAvailable, null, "0.2.13", 3L << 30, 500, RequiresConfirmation: true);
+        this.harness.Content.RepairResult = new(ContentUpdaterState.RepairTooLarge, null, "0.2.13", 3L << 30, 500,
+            Message: ContentUpdater.RepairTooLargeMessage(ContentUpdater.DefaultRepairLimitBytes));
         var app = this.Render();
         app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll(".prompt")));
 
         ClickText(app, ".prompt button", "重建版本信息");
 
         app.WaitForAssertion(() => Assert.Equal("需要下载 3072.0 MB", app.Find(".prompt h2").TextContent));
-        ClickText(app, ".prompt button", "继续下载");
+        Assert.Equal(
+            "500 个文件缺失或与最新版本 0.2.13 不一致，超过 500 MB，启动器不提供下载，请从网盘下载完整客户端。",
+            app.Find(".prompt p").TextContent);
+        Assert.Equal(["知道了"], app.FindAll(".prompt button").Select(button => button.TextContent).ToArray());
+        ClickText(app, ".prompt button", "知道了");
 
-        app.WaitForAssertion(() => Assert.Equal(["check", "repair", "update"], this.harness.Content.Calls));
+        app.WaitForAssertion(() => Assert.Empty(app.FindAll(".prompt")));
+        Assert.Equal(["check", "repair"], this.harness.Content.Calls);
     }
 
     [Fact]

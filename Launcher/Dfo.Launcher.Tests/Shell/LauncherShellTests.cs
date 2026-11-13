@@ -460,7 +460,7 @@ public sealed class LauncherShellTests
         { new(ContentUpdaterState.Applying, "0.2.12", "0.2.13"), new(PrimaryActionKind.None, "安装中…", false, false) },
         { new(ContentUpdaterState.NeedsRepair, Message: "没有找到版本信息", RepairReason: RepairReason.MissingInstalled), new(PrimaryActionKind.Repair, "重建版本信息", true, true) },
         { new(ContentUpdaterState.NotGameDirectory, Message: "当前目录不是游戏客户端"), new(PrimaryActionKind.None, "无法开始游戏", false, false) },
-        { new(ContentUpdaterState.UpdateAvailable, null, "0.2.13", 3L << 30, 500, RequiresConfirmation: true), new(PrimaryActionKind.Update, "下载并修复", true, true) },
+        { TooLargeRepair(), new(PrimaryActionKind.None, "无法开始游戏", false, false) },
         { new(ContentUpdaterState.Failed, Message: "更新失败", CanRetry: true), new(PrimaryActionKind.StartGame, "开始游戏", false, false) },
         { new(ContentUpdaterState.GatewayError, Message: "无法连接"), new(PrimaryActionKind.StartGame, "开始游戏", false, false) },
         { new(ContentUpdaterState.NoRemoteVersion, Message: "没有版本"), new(PrimaryActionKind.StartGame, "开始游戏", false, false) },
@@ -522,27 +522,36 @@ public sealed class LauncherShellTests
     }
 
     [Fact]
-    public async Task Large_repair_asks_again_on_every_repair_the_player_starts()
+    public async Task Repair_over_the_limit_never_downloads_and_tells_again_on_every_repair_the_player_starts()
     {
         var harness = new ShellHarness();
         harness.Content.CheckResult = MissingVersionInfo();
-        harness.Content.RepairResult = new(ContentUpdaterState.UpdateAvailable, null, "0.2.13", 3L << 30, 500, RequiresConfirmation: true);
+        harness.Content.RepairResult = TooLargeRepair();
         using var shell = harness.Create();
         await shell.InitializeAsync();
 
         await shell.AcceptPromptAsync();
-        Assert.Equal(ContentPromptKind.LargeRepair, shell.Prompt);
-        Assert.Equal("下载并修复", shell.Primary.Text);
+        Assert.Equal(ContentPromptKind.RepairTooLarge, shell.Prompt);
+        Assert.Equal(new PrimaryAction(PrimaryActionKind.None, "无法开始游戏", false, false), shell.Primary);
+
+        // 提示上唯一的按钮"知道了"走 DismissPrompt；AcceptPromptAsync 也只关闭，不下载。
+        await shell.AcceptPromptAsync();
+        Assert.Null(shell.Prompt);
+        await shell.UpdateContentAsync();
+        await shell.RetryContentAsync();
+
+        await shell.RepairAsync();
+        Assert.Equal(ContentPromptKind.RepairTooLarge, shell.Prompt);
 
         shell.DismissPrompt();
         Assert.Null(shell.Prompt);
-
-        await shell.RepairAsync();
-        Assert.Equal(ContentPromptKind.LargeRepair, shell.Prompt);
-
-        await shell.AcceptPromptAsync();
-        Assert.Equal(["check", "repair", "repair", "update"], harness.Content.Calls);
+        Assert.DoesNotContain("update", harness.Content.Calls);
+        Assert.Equal(["check", "repair", "check", "repair"], harness.Content.Calls);
     }
+
+    private static ContentStatus TooLargeRepair() =>
+        new(ContentUpdaterState.RepairTooLarge, null, "0.2.13", 3L << 30, 500,
+            Message: ContentUpdater.RepairTooLargeMessage(ContentUpdater.DefaultRepairLimitBytes));
 
     [Fact]
     public async Task Not_a_game_directory_prompts_and_cannot_repair()

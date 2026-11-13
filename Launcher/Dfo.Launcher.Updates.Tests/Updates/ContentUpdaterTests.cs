@@ -572,29 +572,32 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task LargeRebuildWaitsForConfirmationBeforeDownloading()
+    public async Task RebuildOverTheLimitRefusesToDownload()
     {
         var v1 = this.scenario.Publish("1.0", V1Files());
         this.scenario.WriteGameFile("DNF.exe", v1.Files["DNF.exe"]);
-        var updater = this.scenario.CreateUpdater(repairConfirmBytes: 10_000);
+        var updater = this.scenario.CreateUpdater(repairLimitBytes: 10_000);
         this.scenario.ClearRequests();
 
         var scanned = await updater.RepairAsync(CancellationToken.None).WaitAsync(Timeout);
 
-        Assert.Equal(UpdateAvailable, scanned.State);
-        Assert.True(scanned.RequiresConfirmation);
+        Assert.Equal(ContentUpdaterState.RepairTooLarge, scanned.State);
+        Assert.Equal(ContentUpdater.RepairTooLargeMessage(10_000), scanned.Message);
         Assert.True(scanned.Plan!.IsRepair);
         Assert.True(scanned.Plan.TotalDownloadBytes > 10_000);
         Assert.DoesNotContain(scanned.Plan.Downloads, download => download.File.Path == "DNF.exe");
         Assert.False(updater.CanStartGame);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updater.UpdateAsync(CancellationToken.None));
+        Assert.Equal(ContentUpdaterState.RepairTooLarge, updater.Current.State);
         Assert.Null(this.scenario.InstalledJson());
         Assert.DoesNotContain(this.scenario.Requests, request => request.Path.StartsWith("/objects/", StringComparison.Ordinal));
+    }
 
-        var final = await updater.UpdateAsync(CancellationToken.None).WaitAsync(Timeout);
-
-        Assert.Equal(UpToDate, final.State);
-        Assert.False(final.RequiresConfirmation);
-        this.AssertGameMatches(v1);
+    [Fact]
+    public void DefaultRepairLimitIs500MiB()
+    {
+        Assert.Equal(500L * 1024 * 1024, ContentUpdater.DefaultRepairLimitBytes);
+        Assert.Equal("超过 500 MB，启动器不提供下载，请从网盘下载完整客户端。", ContentUpdater.RepairTooLargeMessage(ContentUpdater.DefaultRepairLimitBytes));
     }
 
     [Fact]

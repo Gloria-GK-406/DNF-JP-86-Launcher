@@ -65,8 +65,8 @@ public enum ContentPromptKind
     /// <summary>当前目录不是游戏客户端。</summary>
     NotGameDirectory,
 
-    /// <summary>修复要下载的量超过阈值：是否继续。</summary>
-    LargeRepair,
+    /// <summary>修复要下载的量超过上限：不下载，让玩家从网盘下载完整客户端。</summary>
+    RepairTooLarge,
 }
 
 /// <summary>The big button in the action bar: its label, whether it can be pressed and why not.</summary>
@@ -266,14 +266,14 @@ public sealed class LauncherShell : IDisposable
             {
                 { State: ContentUpdaterState.NeedsRepair } => ContentPromptKind.Rebuild,
                 { State: ContentUpdaterState.NotGameDirectory } => ContentPromptKind.NotGameDirectory,
-                { State: ContentUpdaterState.UpdateAvailable, RequiresConfirmation: true } => ContentPromptKind.LargeRepair,
+                { State: ContentUpdaterState.RepairTooLarge } => ContentPromptKind.RepairTooLarge,
                 _ => null,
             };
             return kind is { } value && !this.answeredPrompts.Contains(value) ? kind : null;
         }
     }
 
-    /// <summary>提示上的主按钮：重建 → 开始重建；大下载量 → 继续下载；不是游戏目录 → 只关闭。</summary>
+    /// <summary>提示上的主按钮：重建 → 开始重建；其余（修复量超过上限、不是游戏目录）→ 只关闭。</summary>
     public Task AcceptPromptAsync()
     {
         var prompt = this.Prompt;
@@ -287,7 +287,6 @@ public sealed class LauncherShell : IDisposable
         return prompt switch
         {
             ContentPromptKind.Rebuild => this.RepairAsync(),
-            ContentPromptKind.LargeRepair => this.UpdateContentAsync(),
             _ => Task.CompletedTask,
         };
     }
@@ -622,8 +621,8 @@ public sealed class LauncherShell : IDisposable
             return Task.CompletedTask;
         }
 
-        // 玩家主动发起的修复：扫描后下载量大时要重新询问。
-        this.answeredPrompts.Remove(ContentPromptKind.LargeRepair);
+        // 玩家主动发起的修复：扫描后下载量超过上限时要再提示一次。
+        this.answeredPrompts.Remove(ContentPromptKind.RepairTooLarge);
         return this.RunContentAsync(ContentOperation.Repair);
     }
 
@@ -1104,8 +1103,6 @@ public sealed class LauncherShell : IDisposable
             case ContentUpdaterState.Checking:
             case ContentUpdaterState.Scanning:
                 return new(PrimaryActionKind.None, "检查中…", false, false);
-            case ContentUpdaterState.UpdateAvailable when current.RequiresConfirmation:
-                return new(PrimaryActionKind.Update, "下载并修复", !blocked && idle, true);
             case ContentUpdaterState.UpdateAvailable:
                 return new(PrimaryActionKind.Update, "更新", !blocked && idle, true);
             case ContentUpdaterState.Downloading:
@@ -1117,6 +1114,7 @@ public sealed class LauncherShell : IDisposable
             case ContentUpdaterState.NeedsRepair:
                 return new(PrimaryActionKind.Repair, "重建版本信息", !blocked && idle, true);
             case ContentUpdaterState.NotGameDirectory:
+            case ContentUpdaterState.RepairTooLarge:
                 return new(PrimaryActionKind.None, "无法开始游戏", false, false);
         }
 
