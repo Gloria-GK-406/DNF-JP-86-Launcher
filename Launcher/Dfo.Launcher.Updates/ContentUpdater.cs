@@ -14,10 +14,11 @@ public enum ContentUpdaterState
     UpdateAvailable,
 
     /// <summary>
-    /// 修复扫描后要下载的量超过 <see cref="ContentUpdater.RepairLimitBytes"/>：不下载，让玩家去网盘下完整客户端。
-    /// 附 <see cref="ContentUpdaterSnapshot.Plan"/> 只为显示下载量，<see cref="ContentUpdater.UpdateAsync"/> 不接受它。
+    /// 版本更新或修复要下载的量超过 <see cref="ContentUpdater.DownloadLimitBytes"/>：不下载，让玩家去网盘下完整客户端。
+    /// 附 <see cref="ContentUpdaterSnapshot.Plan"/> 只为显示下载量（<see cref="ContentUpdatePlan.IsRepair"/> 区分两者），
+    /// <see cref="ContentUpdater.UpdateAsync"/> 不接受它。
     /// </summary>
-    RepairTooLarge,
+    DownloadTooLarge,
 
     /// <summary>没有可用的版本信息，需要重建（<see cref="ContentUpdater.RepairAsync"/>），原因见 <see cref="ContentUpdaterSnapshot.RepairReason"/>。</summary>
     NeedsRepair,
@@ -103,8 +104,8 @@ public sealed class ContentUpdater
 {
     private static readonly TimeSpan ScanReportInterval = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>修复下载量上限的默认值：500 MiB（大小一律按 1024 进制）。</summary>
-    public const long DefaultRepairLimitBytes = 500L << 20;
+    /// <summary>下载量上限的默认值：500 MiB（大小一律按 1024 进制）。</summary>
+    public const long DefaultDownloadLimitBytes = 500L << 20;
 
     private readonly string gameDirectory;
     private readonly ContentUpdateChecker checker;
@@ -127,10 +128,10 @@ public sealed class ContentUpdater
         ContentApplier applier,
         ContentRepairPlanner? planner = null,
         TimeProvider? timeProvider = null,
-        long repairLimitBytes = DefaultRepairLimitBytes,
+        long downloadLimitBytes = DefaultDownloadLimitBytes,
         Func<ContentUpdatePlan, IObjectLinkSource>? links = null)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(repairLimitBytes);
+        ArgumentOutOfRangeException.ThrowIfNegative(downloadLimitBytes);
         ArgumentException.ThrowIfNullOrEmpty(gameDirectory);
         ArgumentNullException.ThrowIfNull(checker);
         ArgumentNullException.ThrowIfNull(downloader);
@@ -141,7 +142,7 @@ public sealed class ContentUpdater
         this.applier = applier;
         this.planner = planner ?? new ContentRepairPlanner();
         this.timeProvider = timeProvider ?? TimeProvider.System;
-        this.RepairLimitBytes = repairLimitBytes;
+        this.DownloadLimitBytes = downloadLimitBytes;
         this.links = links;
     }
 
@@ -178,13 +179,13 @@ public sealed class ContentUpdater
     public bool CanStartGame => this.Current.CanStartGame;
 
     /// <summary>
-    /// 修复扫描后要下载的字节数超过它时拒绝下载（<see cref="ContentUpdaterState.RepairTooLarge"/>）：
-    /// 缺失内容这么多应从网盘下载完整客户端，也免得残缺目录耗光对象存储的流量额度。
+    /// 版本更新或修复要下载的字节数超过它时拒绝下载（<see cref="ContentUpdaterState.DownloadTooLarge"/>）：
+    /// 差异这么大应从网盘下载完整客户端，也免得耗光对象存储的流量额度。已开始的计划（暂停、可重试的失败）不再判断。
     /// </summary>
-    public long RepairLimitBytes { get; }
+    public long DownloadLimitBytes { get; }
 
-    /// <summary><see cref="ContentUpdaterState.RepairTooLarge"/> 的消息，接在"N 个文件缺失或不一致，"之后。</summary>
-    public static string RepairTooLargeMessage(long limitBytes) =>
+    /// <summary><see cref="ContentUpdaterState.DownloadTooLarge"/> 的消息，接在"N 个文件需要更新，"或"N 个文件缺失或不一致，"之后。</summary>
+    public static string DownloadTooLargeMessage(long limitBytes) =>
         $"超过 {limitBytes >> 20} MB，启动器不提供下载，请从网盘下载完整客户端。";
 
     public long RateLimit => this.downloader.RateLimit;
@@ -195,7 +196,10 @@ public sealed class ContentUpdater
     /// <summary>暂停下载；只在 <see cref="ContentUpdaterState.Downloading"/> 时有效，<see cref="UpdateAsync"/> 随后以 <see cref="ContentUpdaterState.Paused"/> 返回。</summary>
     public void Pause() => this.downloader.Pause();
 
-    /// <summary>检查更新。任何空闲状态都可以调用，<see cref="DownloadErrors.ObjectMissing"/> 之后也靠它恢复。</summary>
+    /// <summary>
+    /// 检查更新。任何空闲状态都可以调用，<see cref="DownloadErrors.ObjectMissing"/> 之后也靠它恢复。
+    /// 有更新但下载量超过 <see cref="DownloadLimitBytes"/> 时停在 <see cref="ContentUpdaterState.DownloadTooLarge"/>。
+    /// </summary>
     public Task<ContentUpdaterSnapshot> CheckAsync(CancellationToken cancellationToken) =>
         this.RunAsync(_ => null, () => this.CheckCoreAsync(cancellationToken));
 
@@ -220,7 +224,7 @@ public sealed class ContentUpdater
     /// <summary>
     /// "检查并修复"（没有可用版本信息时即"重建版本信息"）：取目标版本文件，全量扫描本地文件，然后下载、应用，再重新检查。
     /// 任何空闲状态都可以调用。需要重建时使用哈希缓存，中断后再来不必重算没变的文件；
-    /// 下载量超过 <see cref="RepairLimitBytes"/> 时不下载，停在 <see cref="ContentUpdaterState.RepairTooLarge"/>。
+    /// 下载量超过 <see cref="DownloadLimitBytes"/> 时不下载，停在 <see cref="ContentUpdaterState.DownloadTooLarge"/>。
     /// 目录不像游戏客户端时不扫描，返回 <see cref="ContentUpdaterState.NotGameDirectory"/>。
     /// </summary>
     public Task<ContentUpdaterSnapshot> RepairAsync(CancellationToken cancellationToken) =>
@@ -303,7 +307,17 @@ public sealed class ContentUpdater
     {
         this.Publish(new ContentUpdaterSnapshot { State = ContentUpdaterState.Checking });
         var result = await this.checker.CheckAsync(this.gameDirectory, cancellationToken).ConfigureAwait(false);
-        return this.Publish(FromCheck(result));
+        var snapshot = FromCheck(result);
+        if (snapshot is { State: ContentUpdaterState.UpdateAvailable, Plan: { } plan } && plan.TotalDownloadBytes > this.DownloadLimitBytes)
+        {
+            snapshot = snapshot with
+            {
+                State = ContentUpdaterState.DownloadTooLarge,
+                Message = DownloadTooLargeMessage(this.DownloadLimitBytes),
+            };
+        }
+
+        return this.Publish(snapshot);
     }
 
     private async Task<ContentUpdaterSnapshot> RepairCoreAsync(CancellationToken cancellationToken)
@@ -338,13 +352,13 @@ public sealed class ContentUpdater
             cache,
             new SyncProgress<RepairScanProgress>(progress => this.ReportScan(operationId, progress)),
             cancellationToken).ConfigureAwait(false);
-        if (plan.TotalDownloadBytes > this.RepairLimitBytes)
+        if (plan.TotalDownloadBytes > this.DownloadLimitBytes)
         {
             return this.Publish(new ContentUpdaterSnapshot
             {
-                State = ContentUpdaterState.RepairTooLarge,
+                State = ContentUpdaterState.DownloadTooLarge,
                 Plan = plan,
-                Message = RepairTooLargeMessage(this.RepairLimitBytes),
+                Message = DownloadTooLargeMessage(this.DownloadLimitBytes),
                 InstalledVersion = check.Installed?.Version,
                 TargetVersion = check.Target.Version,
             });
@@ -440,7 +454,8 @@ public sealed class ContentUpdater
         RepairHashCache.Delete(this.gameDirectory);
 
         var check = await this.CheckCoreAsync(cancellationToken).ConfigureAwait(false);
-        if (check.State == ContentUpdaterState.UpdateAvailable && check.TargetVersion == plan.TargetVersion)
+        if (check.State is ContentUpdaterState.UpdateAvailable or ContentUpdaterState.DownloadTooLarge
+            && check.TargetVersion == plan.TargetVersion)
         {
             return this.Publish(check with
             {

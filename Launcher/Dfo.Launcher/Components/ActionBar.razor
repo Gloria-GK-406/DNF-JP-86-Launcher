@@ -148,9 +148,10 @@
                     Percent(scan.ScannedBytes, scan.TotalBytes), scan.CurrentPath);
             case ContentUpdaterState.Scanning:
                 return new("正在检查文件", [], -1);
-            case ContentUpdaterState.RepairTooLarge:
+            case ContentUpdaterState.DownloadTooLarge:
                 return new("请从网盘下载完整客户端", [],
-                    Detail: $"修复需下载 {Format.Megabytes(content.DownloadBytes)} · {content.DownloadFiles} 个文件", IsError: true);
+                    Detail: $"{(content.IsRepair ? "修复" : $"更新到 {content.TargetVersion} ")}需下载 {Format.Megabytes(content.DownloadBytes)} · {content.DownloadFiles} 个文件",
+                    IsError: true);
             case ContentUpdaterState.UpdateAvailable:
                 return new($"发现新版本 {content.TargetVersion}",
                     content.InstalledVersion is { } current ? [$"当前 {current}"] : [],

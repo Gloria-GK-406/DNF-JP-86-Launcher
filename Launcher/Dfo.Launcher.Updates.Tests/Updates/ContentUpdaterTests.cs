@@ -576,28 +576,62 @@ public sealed class ContentUpdaterTests : IAsyncLifetime
     {
         var v1 = this.scenario.Publish("1.0", V1Files());
         this.scenario.WriteGameFile("DNF.exe", v1.Files["DNF.exe"]);
-        var updater = this.scenario.CreateUpdater(repairLimitBytes: 10_000);
+        var updater = this.scenario.CreateUpdater(downloadLimitBytes: 10_000);
         this.scenario.ClearRequests();
 
         var scanned = await updater.RepairAsync(CancellationToken.None).WaitAsync(Timeout);
 
-        Assert.Equal(ContentUpdaterState.RepairTooLarge, scanned.State);
-        Assert.Equal(ContentUpdater.RepairTooLargeMessage(10_000), scanned.Message);
+        Assert.Equal(ContentUpdaterState.DownloadTooLarge, scanned.State);
+        Assert.Equal(ContentUpdater.DownloadTooLargeMessage(10_000), scanned.Message);
         Assert.True(scanned.Plan!.IsRepair);
         Assert.True(scanned.Plan.TotalDownloadBytes > 10_000);
         Assert.DoesNotContain(scanned.Plan.Downloads, download => download.File.Path == "DNF.exe");
         Assert.False(updater.CanStartGame);
         await Assert.ThrowsAsync<InvalidOperationException>(() => updater.UpdateAsync(CancellationToken.None));
-        Assert.Equal(ContentUpdaterState.RepairTooLarge, updater.Current.State);
+        Assert.Equal(ContentUpdaterState.DownloadTooLarge, updater.Current.State);
         Assert.Null(this.scenario.InstalledJson());
         Assert.DoesNotContain(this.scenario.Requests, request => request.Path.StartsWith("/objects/", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void DefaultRepairLimitIs500MiB()
+    public async Task VersionUpdateOverTheLimitRefusesToDownload()
     {
-        Assert.Equal(500L * 1024 * 1024, ContentUpdater.DefaultRepairLimitBytes);
-        Assert.Equal("超过 500 MB，启动器不提供下载，请从网盘下载完整客户端。", ContentUpdater.RepairTooLargeMessage(ContentUpdater.DefaultRepairLimitBytes));
+        var (v1, _) = this.InstallV1AndPublishV2();
+        var updater = this.scenario.CreateUpdater(downloadLimitBytes: 10_000);
+
+        var checkedState = await updater.CheckAsync(CancellationToken.None).WaitAsync(Timeout);
+
+        Assert.Equal(ContentUpdaterState.DownloadTooLarge, checkedState.State);
+        Assert.Equal(ContentUpdater.DownloadTooLargeMessage(10_000), checkedState.Message);
+        Assert.False(checkedState.Plan!.IsRepair);
+        Assert.True(checkedState.Plan.TotalDownloadBytes > 10_000);
+        Assert.Equal("1.0", checkedState.InstalledVersion);
+        Assert.Equal("1.1", checkedState.TargetVersion);
+        Assert.False(updater.CanStartGame);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updater.UpdateAsync(CancellationToken.None));
+        Assert.Equal(ContentUpdaterState.DownloadTooLarge, updater.Current.State);
+        Assert.Equal(v1.Json, this.scenario.InstalledJson());
+        Assert.DoesNotContain(this.scenario.Requests, request => request.Path.StartsWith("/objects/", StringComparison.Ordinal));
+        Assert.Empty(this.scenario.StagingFiles());
+    }
+
+    [Fact]
+    public async Task VersionUpdateExactlyAtTheLimitIsAllowed()
+    {
+        var (_, v2) = this.InstallV1AndPublishV2();
+        var probe = await this.scenario.CreateUpdater().CheckAsync(CancellationToken.None).WaitAsync(Timeout);
+        var updater = this.scenario.CreateUpdater(downloadLimitBytes: probe.Plan!.TotalDownloadBytes);
+
+        Assert.Equal(UpdateAvailable, (await updater.CheckAsync(CancellationToken.None).WaitAsync(Timeout)).State);
+        Assert.Equal(UpToDate, (await updater.UpdateAsync(CancellationToken.None).WaitAsync(Timeout)).State);
+        this.AssertGameMatches(v2);
+    }
+
+    [Fact]
+    public void DefaultDownloadLimitIs500MiB()
+    {
+        Assert.Equal(500L * 1024 * 1024, ContentUpdater.DefaultDownloadLimitBytes);
+        Assert.Equal("超过 500 MB，启动器不提供下载，请从网盘下载完整客户端。", ContentUpdater.DownloadTooLargeMessage(ContentUpdater.DefaultDownloadLimitBytes));
     }
 
     [Fact]

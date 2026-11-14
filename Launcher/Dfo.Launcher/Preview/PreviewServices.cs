@@ -20,12 +20,12 @@ namespace Dfo.Launcher.Preview;
 /// layout can be reviewed without a server. Nothing is read from or written to disk, and no game starts.
 /// Scenarios: <c>ready</c> (default), <c>update</c>, <c>downloading</c>, <c>offline</c>, <c>banner</c>,
 /// <c>maintenance</c>, <c>pvf</c>, <c>repair</c>（没有版本信息，重建）, <c>largerepair</c>（重建后下载量超过上限，拒绝下载）,
-/// <c>notgame</c>（不是游戏目录）.
+/// <c>largeupdate</c>（版本更新下载量超过上限，拒绝下载）, <c>notgame</c>（不是游戏目录）.
 /// </summary>
 public sealed record PreviewOptions(string Scenario)
 {
     public static IReadOnlyList<string> Scenarios { get; } =
-        ["ready", "update", "downloading", "offline", "banner", "maintenance", "pvf", "repair", "largerepair", "notgame"];
+        ["ready", "update", "downloading", "offline", "banner", "maintenance", "pvf", "repair", "largerepair", "largeupdate", "notgame"];
 
     private const string Prefix = "--preview";
 
@@ -254,6 +254,14 @@ public static class PreviewServices
                     case "downloading":
                         _ = this.UpdateAsync(CancellationToken.None, alreadyBusy: true);
                         return this.Current;
+                    case "largeupdate":
+                        return this.Publish(new ContentStatus(
+                            ContentUpdaterState.DownloadTooLarge,
+                            "0.2.12",
+                            Target,
+                            3_500_000_000,
+                            425,
+                            Message: ContentUpdater.DownloadTooLargeMessage(ContentUpdater.DefaultDownloadLimitBytes)));
                     case "repair":
                     case "largerepair":
                         return this.Publish(new ContentStatus(
@@ -308,11 +316,12 @@ public static class PreviewServices
                 this.downloaded = 0;
                 this.End();
                 return this.Publish(new ContentStatus(
-                    ContentUpdaterState.RepairTooLarge,
+                    ContentUpdaterState.DownloadTooLarge,
                     TargetVersion: Target,
                     DownloadBytes: 1_850_000_000,
                     DownloadFiles: 96,
-                    Message: ContentUpdater.RepairTooLargeMessage(ContentUpdater.DefaultRepairLimitBytes)));
+                    Message: ContentUpdater.DownloadTooLargeMessage(ContentUpdater.DefaultDownloadLimitBytes),
+                    IsRepair: true));
             }
 
             this.downloaded = TotalBytes - 24_000_000;
