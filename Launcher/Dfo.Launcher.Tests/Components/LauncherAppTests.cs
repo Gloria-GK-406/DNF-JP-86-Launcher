@@ -397,8 +397,8 @@ public sealed class LauncherAppTests : IDisposable
     public void Rebuild_prompt_starts_the_rebuild_and_a_result_over_the_limit_points_to_the_full_client()
     {
         this.harness.Content.CheckResult = new(ContentUpdaterState.NeedsRepair, TargetVersion: "0.2.13", Message: "没有找到版本信息", RepairReason: RepairReason.MissingInstalled);
-        this.harness.Content.RepairResult = new(ContentUpdaterState.RepairTooLarge, null, "0.2.13", 3L << 30, 500,
-            Message: ContentUpdater.RepairTooLargeMessage(ContentUpdater.DefaultRepairLimitBytes));
+        this.harness.Content.RepairResult = new(ContentUpdaterState.DownloadTooLarge, null, "0.2.13", 3L << 30, 500,
+            Message: ContentUpdater.DownloadTooLargeMessage(ContentUpdater.DefaultDownloadLimitBytes), IsRepair: true);
         var app = this.Render();
         app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll(".prompt")));
 
@@ -413,6 +413,26 @@ public sealed class LauncherAppTests : IDisposable
 
         app.WaitForAssertion(() => Assert.Empty(app.FindAll(".prompt")));
         Assert.Equal(["check", "repair"], this.harness.Content.Calls);
+    }
+
+    [Fact]
+    public void Version_update_over_the_limit_points_to_the_full_client()
+    {
+        this.harness.Content.CheckResult = new(ContentUpdaterState.DownloadTooLarge, "0.2.12", "0.2.13", 3L << 30, 425,
+            Message: ContentUpdater.DownloadTooLargeMessage(ContentUpdater.DefaultDownloadLimitBytes));
+        var app = this.Render();
+
+        app.WaitForAssertion(() => Assert.Equal("需要下载 3072.0 MB", app.Find(".prompt h2").TextContent));
+        Assert.Equal(
+            "更新到 0.2.13 需要下载 425 个文件，超过 500 MB，启动器不提供下载，请从网盘下载完整客户端。",
+            app.Find(".prompt p").TextContent);
+        Assert.Equal(["知道了"], app.FindAll(".prompt button").Select(button => button.TextContent).ToArray());
+        ClickText(app, ".prompt button", "知道了");
+
+        app.WaitForAssertion(() => Assert.Empty(app.FindAll(".prompt")));
+        Assert.Equal("请从网盘下载完整客户端", app.Find(".pl b").TextContent);
+        Assert.Equal("无法开始游戏", app.Find(".primary").TextContent);
+        Assert.Equal(["check"], this.harness.Content.Calls);
     }
 
     [Fact]

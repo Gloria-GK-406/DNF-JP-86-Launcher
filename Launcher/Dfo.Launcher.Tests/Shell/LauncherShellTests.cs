@@ -531,7 +531,7 @@ public sealed class LauncherShellTests
         await shell.InitializeAsync();
 
         await shell.AcceptPromptAsync();
-        Assert.Equal(ContentPromptKind.RepairTooLarge, shell.Prompt);
+        Assert.Equal(ContentPromptKind.DownloadTooLarge, shell.Prompt);
         Assert.Equal(new PrimaryAction(PrimaryActionKind.None, "无法开始游戏", false, false), shell.Primary);
 
         // 提示上唯一的按钮"知道了"走 DismissPrompt；AcceptPromptAsync 也只关闭，不下载。
@@ -541,7 +541,7 @@ public sealed class LauncherShellTests
         await shell.RetryContentAsync();
 
         await shell.RepairAsync();
-        Assert.Equal(ContentPromptKind.RepairTooLarge, shell.Prompt);
+        Assert.Equal(ContentPromptKind.DownloadTooLarge, shell.Prompt);
 
         shell.DismissPrompt();
         Assert.Null(shell.Prompt);
@@ -550,8 +550,29 @@ public sealed class LauncherShellTests
     }
 
     private static ContentStatus TooLargeRepair() =>
-        new(ContentUpdaterState.RepairTooLarge, null, "0.2.13", 3L << 30, 500,
-            Message: ContentUpdater.RepairTooLargeMessage(ContentUpdater.DefaultRepairLimitBytes));
+        new(ContentUpdaterState.DownloadTooLarge, null, "0.2.13", 3L << 30, 500,
+            Message: ContentUpdater.DownloadTooLargeMessage(ContentUpdater.DefaultDownloadLimitBytes), IsRepair: true);
+
+    [Fact]
+    public async Task Version_update_over_the_limit_prompts_once_and_cannot_update_or_start()
+    {
+        var harness = new ShellHarness();
+        harness.Content.CheckResult = new(ContentUpdaterState.DownloadTooLarge, "0.2.12", "0.2.13", 3L << 30, 425,
+            Message: ContentUpdater.DownloadTooLargeMessage(ContentUpdater.DefaultDownloadLimitBytes));
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+
+        Assert.Equal(ContentPromptKind.DownloadTooLarge, shell.Prompt);
+        Assert.Equal(new PrimaryAction(PrimaryActionKind.None, "无法开始游戏", false, false), shell.Primary);
+
+        shell.DismissPrompt();
+        await shell.UpdateContentAsync();
+        await shell.RetryContentAsync();
+
+        Assert.Null(shell.Prompt);
+        Assert.Equal(ContentUpdaterState.DownloadTooLarge, shell.Content.State);
+        Assert.DoesNotContain("update", harness.Content.Calls);
+    }
 
     [Fact]
     public async Task Not_a_game_directory_prompts_and_cannot_repair()

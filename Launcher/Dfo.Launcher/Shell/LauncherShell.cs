@@ -65,8 +65,8 @@ public enum ContentPromptKind
     /// <summary>当前目录不是游戏客户端。</summary>
     NotGameDirectory,
 
-    /// <summary>修复要下载的量超过上限：不下载，让玩家从网盘下载完整客户端。</summary>
-    RepairTooLarge,
+    /// <summary>版本更新或修复要下载的量超过上限：不下载，让玩家从网盘下载完整客户端。</summary>
+    DownloadTooLarge,
 }
 
 /// <summary>The big button in the action bar: its label, whether it can be pressed and why not.</summary>
@@ -251,7 +251,7 @@ public sealed class LauncherShell : IDisposable
     /// <summary>
     /// 当前要弹出的内容提示；没有时为 null。自更新阻塞时不弹（横幅优先）。
     /// 同一种提示在一次运行中只弹一次：接受或关掉后，状态再回到同样的情况也不再打扰，主按钮与进度区仍会提示。
-    /// 大下载量的确认例外：玩家每次主动发起修复都会重新询问。
+    /// 下载量超过上限的提示例外：玩家每次主动发起修复都会再提示一次。
     /// </summary>
     public ContentPromptKind? Prompt
     {
@@ -266,14 +266,14 @@ public sealed class LauncherShell : IDisposable
             {
                 { State: ContentUpdaterState.NeedsRepair } => ContentPromptKind.Rebuild,
                 { State: ContentUpdaterState.NotGameDirectory } => ContentPromptKind.NotGameDirectory,
-                { State: ContentUpdaterState.RepairTooLarge } => ContentPromptKind.RepairTooLarge,
+                { State: ContentUpdaterState.DownloadTooLarge } => ContentPromptKind.DownloadTooLarge,
                 _ => null,
             };
             return kind is { } value && !this.answeredPrompts.Contains(value) ? kind : null;
         }
     }
 
-    /// <summary>提示上的主按钮：重建 → 开始重建；其余（修复量超过上限、不是游戏目录）→ 只关闭。</summary>
+    /// <summary>提示上的主按钮：重建 → 开始重建；其余（下载量超过上限、不是游戏目录）→ 只关闭。</summary>
     public Task AcceptPromptAsync()
     {
         var prompt = this.Prompt;
@@ -622,7 +622,7 @@ public sealed class LauncherShell : IDisposable
         }
 
         // 玩家主动发起的修复：扫描后下载量超过上限时要再提示一次。
-        this.answeredPrompts.Remove(ContentPromptKind.RepairTooLarge);
+        this.answeredPrompts.Remove(ContentPromptKind.DownloadTooLarge);
         return this.RunContentAsync(ContentOperation.Repair);
     }
 
@@ -1114,7 +1114,7 @@ public sealed class LauncherShell : IDisposable
             case ContentUpdaterState.NeedsRepair:
                 return new(PrimaryActionKind.Repair, "重建版本信息", !blocked && idle, true);
             case ContentUpdaterState.NotGameDirectory:
-            case ContentUpdaterState.RepairTooLarge:
+            case ContentUpdaterState.DownloadTooLarge:
                 return new(PrimaryActionKind.None, "无法开始游戏", false, false);
         }
 

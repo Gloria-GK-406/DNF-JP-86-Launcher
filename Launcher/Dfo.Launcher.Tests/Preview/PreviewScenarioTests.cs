@@ -19,6 +19,7 @@ public sealed class PreviewScenarioTests
     [InlineData("pvf", "服务器不可用", "服务器数据与客户端版本不一致，暂时无法登录", "开始游戏")]
     [InlineData("repair", "服务器正常", "没有找到版本信息", "重建版本信息")]
     [InlineData("largerepair", "服务器正常", "没有找到版本信息", "重建版本信息")]
+    [InlineData("largeupdate", "服务器正常", "请从网盘下载完整客户端", "无法开始游戏")]
     [InlineData("notgame", "服务器正常", "当前目录不是游戏客户端", "无法开始游戏")]
     public void Every_scenario_renders_its_state(string scenario, string capsule, string progress, string primary)
     {

@@ -20,7 +20,8 @@ public sealed record ContentStatus(
     string? ErrorCode = null,
     string? Message = null,
     bool CanRetry = false,
-    RepairReason? RepairReason = null)
+    RepairReason? RepairReason = null,
+    bool IsRepair = false)
 {
     public static ContentStatus Idle { get; } = new(ContentUpdaterState.Idle);
 
@@ -47,7 +48,8 @@ public sealed record ContentStatus(
             snapshot.ErrorCode,
             snapshot.Message,
             snapshot.CanRetry,
-            snapshot.RepairReason);
+            snapshot.RepairReason,
+            snapshot.Plan?.IsRepair ?? false);
     }
 }
 
