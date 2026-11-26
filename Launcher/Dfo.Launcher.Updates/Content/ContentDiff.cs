@@ -149,7 +149,7 @@ internal static class ContentDiff
                 onRead?.Invoke(read);
             }
 
-            return Convert.ToHexStringLower(hash.GetHashAndReset());
+            return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
         }
     }
 

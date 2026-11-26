@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>DfoLauncherWpf</AssemblyName>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>..\Assets\dnf.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Dfo.Launcher.Presentation\Dfo.Launcher.Presentation.csproj" />
+    <Resource Include="..\Assets\dnf.ico" Link="Assets\dnf.ico" />
+    <Resource Include="..\Dfo.Launcher\wwwroot\images\launcher-hero.jpg" Link="Assets\launcher-hero.jpg" />
+    <AssemblyMetadata Include="LauncherSigningPublicKey" Value="$(LauncherSigningPublicKey)" />
+  </ItemGroup>
+</Project>
