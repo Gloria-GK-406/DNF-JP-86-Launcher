@@ -1,4 +1,3 @@
-using System.Net.Http;
 using Dfo.Launcher.Configuration;
 using Dfo.Launcher.Content;
 using Dfo.Launcher.Contracts;
@@ -53,19 +52,13 @@ public sealed record PreviewEnvironment(LauncherShell Shell, ILauncherContentFee
 
 public static class PreviewServices
 {
-    public static PreviewEnvironment Create(PreviewOptions options, string directory, ILauncherWindow window)
+    public static PreviewEnvironment Create(PreviewOptions options, string directory, ILauncherWindow window, bool enableSelfUpdate = true)
     {
         var scenario = options.Scenario;
         var gateway = new PreviewGateway(scenario);
-        var cdn = new HttpClient();
-        ISelfUpdates selfUpdates = scenario == "banner"
+        ISelfUpdates selfUpdates = enableSelfUpdate && scenario == "banner"
             ? new PreviewSelfUpdates()
-            : new SelfUpdates(new LauncherSelfUpdater(
-                gateway,
-                UpdateTrust.NotConfigured,
-                directory,
-                cdn,
-                new LauncherSelfUpdaterOptions { Disabled = true }));
+            : NoSelfUpdates.Instance;
         var shell = new LauncherShell(
             directory,
             new FixedConfigurationSource(),
@@ -77,16 +70,7 @@ public static class PreviewServices
             new PreviewGameLauncher(),
             window,
             NullLauncherEventLog.Instance);
-        return new PreviewEnvironment(shell, new GatewayContentFeed(gateway), new Resources(gateway, cdn));
-    }
-
-    private sealed class Resources(IDisposable gateway, IDisposable cdn) : IDisposable
-    {
-        public void Dispose()
-        {
-            gateway.Dispose();
-            cdn.Dispose();
-        }
+        return new PreviewEnvironment(shell, new GatewayContentFeed(gateway), gateway);
     }
 
     private sealed class FixedConfigurationSource : ILauncherConfigurationSource

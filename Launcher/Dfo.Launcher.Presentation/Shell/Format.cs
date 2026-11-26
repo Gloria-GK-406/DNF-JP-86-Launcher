@@ -1,16 +1,10 @@
 using System.Globalization;
-using System.Reflection;
 using Dfo.Launcher.Content;
 
 namespace Dfo.Launcher.Components;
 
-internal static class Format
+public static class Format
 {
-    public static string LauncherVersion { get; } =
-        (typeof(Format).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? typeof(Format).Assembly.GetName().Version?.ToString(3)
-            ?? "0.0.0").Split('+')[0];
-
     /// <summary>1 MB = 1024 × 1024 字节，与后台和 Windows 资源管理器一致（2026-11-09 用户裁定）。</summary>
     public const long BytesPerMegabyte = 1024 * 1024;
 
