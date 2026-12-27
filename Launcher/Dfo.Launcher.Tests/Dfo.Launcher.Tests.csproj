@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Dfo.Launcher\Dfo.Launcher.csproj" />
+    <ProjectReference Include="..\Dfo.Launcher.Wpf\Dfo.Launcher.Wpf.csproj" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
