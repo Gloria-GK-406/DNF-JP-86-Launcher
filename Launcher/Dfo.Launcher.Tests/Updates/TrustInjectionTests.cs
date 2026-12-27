@@ -1,5 +1,4 @@
 using System.Reflection;
-using Dfo.Launcher.Shell;
 using Dfo.Launcher.Updates;
 
 namespace Dfo.Launcher.Tests.Updates;
@@ -13,7 +12,7 @@ public sealed class TrustInjectionTests
     [Fact]
     public void The_launcher_assembly_carries_the_build_time_trust_root_and_an_empty_one_is_not_configured()
     {
-        var assembly = typeof(LauncherShell).Assembly;
+        var assembly = typeof(App).Assembly;
         var metadata = Assert.Single(
             assembly.GetCustomAttributes<AssemblyMetadataAttribute>(),
             attribute => attribute.Key == UpdateTrust.MetadataKey);

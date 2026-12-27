@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- 启动器更新子系统（设计稿第 5、6 节），无 UI：网关 v2 客户端、信任根、版本文件校验、检查更新与修复规划、下载与应用、编排。 -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework />
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <RootNamespace>Dfo.Launcher.Updates</RootNamespace>
   </PropertyGroup>
   <ItemGroup>

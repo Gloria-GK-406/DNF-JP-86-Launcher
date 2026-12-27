@@ -17,6 +17,8 @@
 | 项目 | 内容 |
 |---|---|
 | `Launcher/Dfo.Launcher` | 启动器：WPF宿主 + BlazorWebView界面；经网关登录、内容更新、自更新 |
+| `Launcher/Dfo.Launcher.Wpf` | 纯 WPF 兼容版，经同一网关登录并更新游戏内容，关闭启动器自更新。见 [安装与发布](Document/NativeWpfLauncher.md) |
+| `Launcher/Dfo.Launcher.Presentation` | 两个联网入口共用的界面状态、网关装配、配置、设置与资讯 |
 | `Launcher/Dfo.Launcher.Bootstrapper` | NativeAOT引导器`DfoLauncher.exe`：游戏目录中的固定入口，按`launcher/current.json`启动对应版本，负责确认与回退 |
 | `Launcher/Dfo.Launcher.Updates` | 更新子系统（无UI）：版本检查、列表差异、下载、应用、检查并修复、自更新 |
 | `Launcher/Dfo.Launcher.Standalone` | 单机启动器`DfoLauncherLocal.exe`：直连服务端gate接口注册、登录并启动游戏，不经网关与CDN，自包含发布到游戏目录，见[单机启动器](Document/StandaloneLauncher.md) |

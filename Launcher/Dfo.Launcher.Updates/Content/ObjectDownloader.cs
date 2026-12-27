@@ -642,7 +642,7 @@ public sealed class ObjectDownloader
                     }
 
                     if (total != file.Size
-                        || !ContentDiff.HashEquals(Convert.ToHexStringLower(hash.GetHashAndReset()), file.Sha256))
+                        || !ContentDiff.HashEquals(Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant(), file.Sha256))
                     {
                         return false;
                     }

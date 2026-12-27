@@ -22,8 +22,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Dfo.Launcher.Updates\Dfo.Launcher.Updates.csproj" />
-    <ProjectReference Include="..\Dfo.Launcher.Launching\Dfo.Launcher.Launching.csproj" />
+    <ProjectReference Include="..\Dfo.Launcher.Presentation\Dfo.Launcher.Presentation.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Launcher.ini.example">
