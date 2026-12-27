@@ -79,6 +79,7 @@
     private string passwordInput = string.Empty;
     private string confirmInput = string.Empty;
     private bool remember;
+    private bool shownRemember;
     private (bool SignedIn, AccountForm Form) shown;
 
     private string Initial => Shell.LoginId.Length > 0 ? Shell.LoginId[..1].ToUpperInvariant() : "?";
@@ -96,6 +97,17 @@
         {
             ResetInputs();
         }
+        else if (shownRemember != Shell.Remember)
+        {
+            // 偏好可能在登录卡显示后才读完。只回填一次，后续刷新保留玩家的编辑。
+            shownRemember = Shell.Remember;
+            if (shownRemember && shown == (false, AccountForm.Login)
+                && loginInput.Length == 0 && passwordInput.Length == 0)
+            {
+                loginInput = Shell.LoginId;
+                remember = true;
+            }
+        }
     }
 
     private void ResetInputs()
@@ -105,7 +117,7 @@
         loginInput = Shell.LoginId;
         passwordInput = string.Empty;
         confirmInput = string.Empty;
-        remember = Shell.Remember;
+        shownRemember = remember = Shell.Remember;
     }
 
     private void SignIn()

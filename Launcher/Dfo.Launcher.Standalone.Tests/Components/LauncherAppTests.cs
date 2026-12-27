@@ -261,6 +261,27 @@ public sealed class LauncherAppTests : IDisposable
         Assert.Equal("服务器正常", app.Find(".srv span").TextContent);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Account_card_restores_the_id_after_password_removal_without_overwriting_edits(bool editing)
+    {
+        this.harness.Preferences.Loaded = new LauncherPreferences("remembered", null, true);
+        this.shell = this.harness.Create();
+        this.context.Services.AddSingleton(this.shell);
+        var card = this.context.Render<AccountCard>();
+        if (editing)
+        {
+            await card.InvokeAsync(() => card.Find("#uid").Input("typing"));
+        }
+
+        await card.InvokeAsync(() => this.shell.InitializeAsync());
+
+        Assert.Equal(editing ? "typing" : "remembered", card.Find("#uid").GetAttribute("value"));
+        Assert.Equal(!editing, card.Find("input[type=checkbox]").HasAttribute("checked"));
+        Assert.Empty(card.Find("#pwd").GetAttribute("value") ?? "");
+    }
+
     [Fact]
     public void Password_form_keeps_the_id_but_never_copies_the_login_password()
     {
