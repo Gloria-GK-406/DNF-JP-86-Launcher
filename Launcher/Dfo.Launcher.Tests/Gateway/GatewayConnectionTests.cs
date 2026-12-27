@@ -95,6 +95,8 @@ public sealed class GatewayConnectionTests
 
         public Task<GatewayResult<string>> GetLauncherManifestJsonAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<GatewayResult<PasswordChanged>> ChangePasswordAsync(PasswordChangeRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<GatewayResult<RegisterResponse>> RegisterAsync(string loginId, string password, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<GatewayResult<LoginResponse>> LoginAsync(string loginId, string password, CancellationToken cancellationToken) => throw new NotSupportedException();

@@ -200,6 +200,16 @@ internal sealed class FakeGate : IGateConnection
         return answer is null ? this.Status : answer(configuration);
     }
 
+    public GateResult<PasswordChanged> PasswordResult { get; set; } = new(GateOutcome.Ok, new PasswordChanged());
+
+    public PasswordChangeRequest? LastChange { get; private set; }
+
+    public Task<GateResult<PasswordChanged>> ChangePasswordAsync(string login, PasswordChangeRequest request, CancellationToken cancellationToken)
+    {
+        this.LastChange = request;
+        return Task.FromResult(this.PasswordResult);
+    }
+
     public Task<GateResult<RegisterResponse>> RegisterAsync(string login, CredentialsRequest request, CancellationToken cancellationToken)
     {
         this.EnsureConfigured();
@@ -236,7 +246,7 @@ internal sealed class MemoryPreferencesStore : ILauncherPreferencesStore
 
     public List<LauncherPreferences> Saved { get; } = [];
 
-    public ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken) => ValueTask.FromResult(this.Loaded);
+    public ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken, bool ignoreReadErrors = true) => ValueTask.FromResult(this.Loaded);
 
     public ValueTask SaveAsync(LauncherPreferences preferences, CancellationToken cancellationToken)
     {

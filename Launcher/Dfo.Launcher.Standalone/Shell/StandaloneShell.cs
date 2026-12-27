@@ -36,6 +36,7 @@ public enum AccountForm
 {
     Login,
     Register,
+    ChangePassword,
 }
 
 public enum GameRunState
@@ -172,15 +173,18 @@ public sealed class StandaloneShell : IDisposable
 
     public bool CanSignIn => !this.IsAccountBusy;
 
+    public bool CanChangePassword => this.Server == ServerState.Ready && this.Run == GameRunState.Idle && this.CanSignIn;
+
     public bool CanRegister => this.Server == ServerState.Ready && this.RegistrationEnabled && !this.IsAccountBusy;
 
-    public bool CanSwitchAccount => this.IsSignedIn && this.Run == GameRunState.Idle && !this.IsAccountBusy;
+    public bool CanSwitchAccount => this.IsSignedIn && this.Form == AccountForm.Login && this.Run == GameRunState.Idle && !this.IsAccountBusy;
 
     /// <summary>服务器就绪、已在本地登录、没有正在启动（Spec RQ-008）。</summary>
     public bool CanStart =>
         this.Server == ServerState.Ready
         && this.serverInfo is not null
         && this.IsSignedIn
+        && this.Form == AccountForm.Login
         && this.Run == GameRunState.Idle
         && !this.IsAccountBusy;
 
@@ -279,6 +283,106 @@ public sealed class StandaloneShell : IDisposable
         }
 
         this.NotifyChanged();
+    }
+
+    public void ShowPasswordChange(string loginId)
+    {
+        if (!this.CanChangePassword)
+        {
+            return;
+        }
+
+        if (!this.IsSignedIn)
+        {
+            this.LoginId = loginId.Trim();
+        }
+
+        this.Form = AccountForm.ChangePassword;
+        this.ClearAccountMessages();
+        this.NotifyChanged();
+    }
+
+    public async Task ChangePasswordAsync(
+        string loginId,
+        string oldPassword,
+        string newPassword,
+        string confirmation,
+        CancellationToken cancellationToken = default)
+    {
+        if (this.Form != AccountForm.ChangePassword || !this.CanChangePassword || this.serverInfo is not { } server)
+        {
+            return;
+        }
+
+        this.ClearAccountMessages();
+        if (!string.Equals(newPassword, confirmation, StringComparison.Ordinal))
+        {
+            this.FieldErrors = ["两次输入的新密码不一致。"];
+            this.NotifyChanged();
+            return;
+        }
+
+        if (!this.TryBeginAccountOperation())
+        {
+            return;
+        }
+
+        try
+        {
+            var request = new PasswordChangeRequest(this.IsSignedIn ? this.LoginId : loginId.Trim(), oldPassword, newPassword);
+            var result = await this.gate.ChangePasswordAsync(server.Login, request, cancellationToken);
+            if (result.Outcome != GateOutcome.Ok)
+            {
+                if (result.Error?.Code == "invalid_credentials")
+                {
+                    this.AccountError = "账号或旧密码错误。";
+                }
+                else if (result.Error?.FieldErrors?.ContainsKey("newPassword") == true)
+                {
+                    this.AccountError = "新密码须为 8–128 个字符，不能含 NUL。";
+                }
+                else if (!this.ApplyServerRejection(result))
+                {
+                    this.ApplyAccountError(result);
+                }
+
+                return;
+            }
+
+            this.password = string.Empty;
+            this.LoginId = request.LoginId;
+            this.IsSignedIn = false;
+            this.Form = AccountForm.Login;
+            this.LaunchError = null;
+            this.AccountNotice = "密码已修改，请用新密码登录。";
+            // Gate 已提交，不能因本地保存失败而提示玩家重试改密。
+            try
+            {
+                var saved = await this.preferences.LoadAsync(CancellationToken.None, ignoreReadErrors: false);
+                this.Remember = saved.Remember && saved.LoginId == request.LoginId;
+                if (this.Remember && saved.Password is not null)
+                {
+                    await this.preferences.SaveAsync(saved with { Password = null }, CancellationToken.None);
+                }
+            }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                this.AccountError = "本地旧密码清除失败，请检查文件权限。";
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            this.AccountError = "操作已取消。";
+        }
+        catch
+        {
+            this.log.Write("launcher_operation_failed");
+            this.AccountError = GenericFailure;
+        }
+        finally
+        {
+            this.EndAccountOperation();
+        }
     }
 
     public void ShowRegister()

@@ -10,6 +10,54 @@ namespace Dfo.Launcher.Standalone.Tests.Shell;
 
 public sealed class StandaloneShellTests
 {
+    [Fact]
+    public async Task PasswordPolicyFailureDoesNotClearAnotherAccount()
+    {
+        var harness = new ShellHarness();
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+        harness.Preferences.Loaded = new LauncherPreferences("other", "other-password", true);
+        shell.ShowPasswordChange("player");
+        var errors = new Dictionary<string, string> { ["newPassword"] = "密码长度无效" };
+        harness.Gate.PasswordResult = FakeGate.Failed<PasswordChanged>(400, "invalid_request", "请求字段无效", errors);
+        await shell.ChangePasswordAsync("player", "secret-1", "short", "short");
+        Assert.Contains("新密码", shell.AccountError);
+        Assert.Equal(AccountForm.ChangePassword, shell.Form);
+        harness.Gate.PasswordResult = new(GateOutcome.Ok, new PasswordChanged());
+        await shell.ChangePasswordAsync("player", "secret-1", "secret-2", "secret-2");
+        Assert.Equal(AccountForm.Login, shell.Form);
+        Assert.Empty(harness.Preferences.Saved);
+    }
+
+    [Fact]
+    public async Task ChangingRememberedPasswordRequiresOldPasswordAndClearsSavedSecretOnlyAfterSuccess()
+    {
+        var harness = new ShellHarness();
+        harness.Preferences.Loaded = new LauncherPreferences("player", "secret-1", true);
+        using var shell = harness.Create();
+        await shell.InitializeAsync();
+        shell.ShowPasswordChange("other");
+        Assert.False(shell.CanStart);
+        Assert.False(shell.CanSwitchAccount);
+        shell.ShowLogin();
+        Assert.True(shell.IsSignedIn);
+        shell.ShowPasswordChange("other");
+        harness.Gate.PasswordResult = new(GateOutcome.Failed, Error: new ApiError("invalid_credentials", "账号或密码错误。"), HttpStatus: 401);
+        await shell.ChangePasswordAsync("other", "wrong", "secret-2", "secret-2");
+        Assert.Equal("账号或旧密码错误。", shell.AccountError);
+        Assert.Empty(harness.Preferences.Saved);
+        Assert.Equal(AccountForm.ChangePassword, shell.Form);
+
+        harness.Gate.PasswordResult = new(GateOutcome.Ok, new PasswordChanged());
+        await shell.ChangePasswordAsync("other", "secret-1", "secret-2", "secret-2");
+        Assert.Equal("player", harness.Gate.LastChange!.LoginId);
+        Assert.Equal(new LauncherPreferences("player", null, true), Assert.Single(harness.Preferences.Saved));
+        Assert.False(shell.IsSignedIn);
+        Assert.Equal(AccountForm.Login, shell.Form);
+        Assert.False(shell.CanStart);
+        Assert.Empty(harness.Gate.Logins);
+    }
+
     private const string TokenPrompt = "Launcher.ini 中的 Token 与服务端不一致";
     private const string GenericFailure = "操作失败，请重试。";
 

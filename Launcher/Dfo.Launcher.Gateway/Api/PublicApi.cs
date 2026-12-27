@@ -19,6 +19,9 @@ public static class PublicApi
     /// <summary>注册、登录请求体上限。</summary>
     public const int MaxCredentialsBytes = 4 * 1024;
 
+    // 两份最长密码加上账号，JSON 转义后可能超过 4 KiB，使用 Gate 的上限。
+    private const int MaxPasswordChangeBytes = 8 * 1024;
+
     /// <summary>申请下载链接的请求体上限：最多 500 个 sha256，留足余量。</summary>
     public const int MaxDownloadRequestBytes = 64 * 1024;
 
@@ -36,6 +39,8 @@ public static class PublicApi
         routes.MapPost(GatewayRoutes.LauncherDownload, IssueLauncherDownloadAsync);
         routes.MapPost(GatewayRoutes.Register, (HttpContext context, GatewayStatusService status, GameServerClient client) =>
             ForwardAsync(context, status, client, GameServerRoutes.RegisterPath));
+        routes.MapPost(GatewayRoutes.Password, (HttpContext context, GatewayStatusService status, GameServerClient client) =>
+            ForwardAsync(context, status, client, GameServerRoutes.PasswordPath, MaxPasswordChangeBytes));
         routes.MapPost(GatewayRoutes.Login, (HttpContext context, GatewayStatusService status, GameServerClient client) =>
             ForwardAsync(context, status, client, GameServerRoutes.LoginPath));
         return routes;
@@ -91,7 +96,8 @@ public static class PublicApi
         HttpContext context,
         GatewayStatusService statusService,
         GameServerClient client,
-        Func<string, string> pathFor)
+        Func<string, string> pathFor,
+        int bodyLimit = MaxCredentialsBytes)
     {
         var view = statusService.GetCurrent();
         if (GatewayStatusEvaluator.RejectionCode(view.Status) is { } code)
@@ -99,10 +105,10 @@ public static class PublicApi
             return Error(StatusCodes.Status503ServiceUnavailable, code, RejectionMessage(code));
         }
 
-        var body = await ReadBodyAsync(context.Request, MaxCredentialsBytes, context.RequestAborted).ConfigureAwait(false);
+        var body = await ReadBodyAsync(context.Request, bodyLimit, context.RequestAborted).ConfigureAwait(false);
         if (body is null)
         {
-            return Error(StatusCodes.Status413PayloadTooLarge, ApiErrorCodes.InvalidRequest, "请求体超过 4 KB。");
+            return Error(StatusCodes.Status413PayloadTooLarge, ApiErrorCodes.InvalidRequest, FormattableString.Invariant($"请求体超过 {bodyLimit / 1024} KB。"));
         }
 
         // ready 意味着已绑定且有最后一次成功的状态。
@@ -211,6 +217,11 @@ public static class PublicApi
         public Task ExecuteAsync(HttpContext httpContext)
         {
             httpContext.Response.StatusCode = response.StatusCode;
+            if (response.StatusCode == StatusCodes.Status204NoContent)
+            {
+                return Task.CompletedTask;
+            }
+
             httpContext.Response.ContentType = response.ContentType;
             httpContext.Response.ContentLength = response.Body.Length;
             return httpContext.Response.Body.WriteAsync(response.Body, httpContext.RequestAborted).AsTask();

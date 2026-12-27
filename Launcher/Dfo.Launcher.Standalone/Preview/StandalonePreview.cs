@@ -81,6 +81,9 @@ public static class StandalonePreview
             };
         }
 
+        public Task<GateResult<PasswordChanged>> ChangePasswordAsync(string login, PasswordChangeRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new GateResult<PasswordChanged>(GateOutcome.Ok, new PasswordChanged()));
+
         public async Task<GateResult<RegisterResponse>> RegisterAsync(string login, CredentialsRequest request, CancellationToken cancellationToken)
         {
             await Task.Delay(500, cancellationToken);
@@ -111,7 +114,7 @@ public static class StandalonePreview
     {
         private LauncherPreferences saved = initial;
 
-        public ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken) => ValueTask.FromResult(this.saved);
+        public ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken, bool ignoreReadErrors = true) => ValueTask.FromResult(this.saved);
 
         public ValueTask SaveAsync(LauncherPreferences preferences, CancellationToken cancellationToken)
         {

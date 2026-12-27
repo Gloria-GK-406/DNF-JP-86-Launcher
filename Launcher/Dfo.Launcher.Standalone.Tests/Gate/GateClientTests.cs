@@ -75,6 +75,30 @@ public sealed class GateClientTests
         AssertNoToken(loggedIn, token);
     }
 
+    [Theory]
+    [InlineData(204, GateOutcome.Ok)]
+    [InlineData(200, GateOutcome.InvalidResponse)]
+    public async Task ChangePasswordUsesBearerAndRequiresNoContent(int status, GateOutcome expected)
+    {
+        var token = TestTokens.Create();
+        await using var server = await ScriptedServer.StartAsync(ScriptedServer.Respond(status, null));
+        using var client = Create(server.BaseUri, token);
+        var change = new PasswordChangeRequest("player", "secret-1", "secret-2");
+
+        var result = await client.ChangePasswordAsync(Login, change, CancellationToken.None);
+
+        Assert.Equal(expected, result.Outcome);
+        var request = Assert.Single(server.Requests);
+        Assert.Equal("POST", request.Method);
+        Assert.Equal("/api/gate/v1/password", request.Path);
+        Assert.Equal("Bearer " + token, request.Authorization);
+        using var json = JsonDocument.Parse(request.Body);
+        Assert.Equal(3, json.RootElement.EnumerateObject().Count());
+        Assert.Equal(change.LoginId, json.RootElement.GetProperty("loginId").GetString());
+        Assert.Equal(change.OldPassword, json.RootElement.GetProperty("oldPassword").GetString());
+        Assert.Equal(change.NewPassword, json.RootElement.GetProperty("newPassword").GetString());
+    }
+
     public static TheoryData<int, string?, string, GateOutcome> StatusResponses() => new()
     {
         { 200, """{"version":"x"}""", "application/json", GateOutcome.InvalidResponse },

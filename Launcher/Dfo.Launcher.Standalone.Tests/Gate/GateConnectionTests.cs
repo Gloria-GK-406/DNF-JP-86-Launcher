@@ -79,6 +79,8 @@ public sealed class GateConnectionTests
             return Task.FromResult(new GateResult<GameServerStatus>(GateOutcome.Ok, new GameServerStatus()));
         }
 
+        public Task<GateResult<PasswordChanged>> ChangePasswordAsync(string login, PasswordChangeRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<GateResult<RegisterResponse>> RegisterAsync(string login, CredentialsRequest request, CancellationToken cancellationToken)
         {
             this.RegisterCalls++;

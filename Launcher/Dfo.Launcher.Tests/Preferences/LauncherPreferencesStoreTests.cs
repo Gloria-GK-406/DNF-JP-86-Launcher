@@ -67,8 +67,11 @@ public sealed class LauncherPreferencesStoreTests
             var path = Path.Combine(directory, "preferences.json");
             var store = new JsonLauncherPreferencesStore(path);
             Assert.Equal(LauncherPreferences.Empty, await store.LoadAsync(CancellationToken.None));
+            Assert.Equal(LauncherPreferences.Empty, await store.LoadAsync(CancellationToken.None, ignoreReadErrors: false));
             await File.WriteAllTextAsync(path, "{not json");
             Assert.Equal(LauncherPreferences.Empty, await store.LoadAsync(CancellationToken.None));
+            await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(
+                () => store.LoadAsync(CancellationToken.None, ignoreReadErrors: false).AsTask());
         }
         finally
         {

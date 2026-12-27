@@ -245,6 +245,7 @@ public sealed class MockGameServer : IAsyncDisposable
     {
         routes.MapGet("/" + GameServerRoutes.Status, this.HandleStatusAsync);
         routes.MapPost(GameServerRoutes.RegisterPath(LoginPrefix), this.HandleRegisterAsync);
+        routes.MapPost(GameServerRoutes.PasswordPath(LoginPrefix), this.HandlePasswordAsync);
         routes.MapPost(GameServerRoutes.LoginPath(LoginPrefix), this.HandleLoginAsync);
         if (this.options.ControlEndpoints)
         {
@@ -307,6 +308,32 @@ public sealed class MockGameServer : IAsyncDisposable
         await this.RespondAsync(context, body, statusCode, response).ConfigureAwait(false);
     }
 
+    private async Task HandlePasswordAsync(HttpContext context)
+    {
+        var (body, malformed) = await ReadCredentialsAsync(context).ConfigureAwait(false);
+        var (statusCode, response) = this.ChangePassword(context, body, malformed);
+        await this.RespondAsync(context, body, statusCode, response).ConfigureAwait(false);
+    }
+
+    private (int? StatusCode, object? Body) ChangePassword(HttpContext context, CredentialsBody? body, bool malformed)
+    {
+        if (this.Reject(context, body, malformed, changePassword: true) is { } rejected)
+        {
+            return rejected;
+        }
+
+        lock (this.gate)
+        {
+            if (!this.accounts.TryGetValue(body!.LoginId!, out var account) || account.Password != body.OldPassword)
+            {
+                return (StatusCodes.Status401Unauthorized, new ApiError("invalid_credentials", "账号或密码错误。"));
+            }
+
+            this.accounts[body.LoginId!] = account with { Password = body.NewPassword! };
+            return (StatusCodes.Status204NoContent, null);
+        }
+    }
+
     private async Task HandleLoginAsync(HttpContext context)
     {
         var (body, malformed) = await ReadCredentialsAsync(context).ConfigureAwait(false);
@@ -364,7 +391,7 @@ public sealed class MockGameServer : IAsyncDisposable
     }
 
     /// <summary>注册与登录共同的前置检查：模式、token、请求体。返回 null 表示通过。</summary>
-    private (int? StatusCode, object? Body)? Reject(HttpContext context, CredentialsBody? body, bool malformed)
+    private (int? StatusCode, object? Body)? Reject(HttpContext context, CredentialsBody? body, bool malformed, bool changePassword = false)
     {
         var current = this.Mode;
         if (current == MockGameServerMode.Down)
@@ -398,7 +425,19 @@ public sealed class MockGameServer : IAsyncDisposable
             fieldErrors["loginId"] = "账号不能为空。";
         }
 
-        if (string.IsNullOrEmpty(body.Password))
+        if (changePassword)
+        {
+            if (string.IsNullOrEmpty(body.OldPassword))
+            {
+                fieldErrors["oldPassword"] = "旧密码不能为空。";
+            }
+
+            if (body.NewPassword is null || body.NewPassword.EnumerateRunes().Count() is < 8 or > 128 || body.NewPassword.Contains('\0'))
+            {
+                fieldErrors["newPassword"] = "密码须为 8 至 128 个有效字符且不得含 NUL。";
+            }
+        }
+        else if (string.IsNullOrEmpty(body.Password))
         {
             fieldErrors["password"] = "密码不能为空。";
         }
@@ -426,6 +465,12 @@ public sealed class MockGameServer : IAsyncDisposable
         if (statusCode is null)
         {
             context.Abort();
+            return;
+        }
+
+        if (statusCode == StatusCodes.Status204NoContent)
+        {
+            context.Response.StatusCode = statusCode.Value;
             return;
         }
 
@@ -528,7 +573,7 @@ public sealed class MockGameServer : IAsyncDisposable
         return context.Response.WriteAsJsonAsync(value, options, context.RequestAborted);
     }
 
-    private sealed record CredentialsBody(string? LoginId, string? Password);
+    private sealed record CredentialsBody(string? LoginId, string? Password, string? OldPassword, string? NewPassword);
 
     private sealed record Account(string Password, string MId);
 }

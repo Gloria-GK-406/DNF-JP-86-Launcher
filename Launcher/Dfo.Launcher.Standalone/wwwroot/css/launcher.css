@@ -54,8 +54,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outli
 .glass { background: var(--glass); backdrop-filter: blur(14px) saturate(1.2); }
 
 /* 账号卡 */
-.acct { width: 316px; border: 1px solid var(--line); border-radius: 12px; padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.acct { width: 316px; max-height: 100%; overflow-y: auto; border: 1px solid var(--line); border-top: 2px solid var(--brass); border-radius: 12px;
+  background: linear-gradient(155deg, rgba(30,46,68,.92), rgba(9,16,30,.92)); box-shadow: 0 16px 42px rgba(0,0,0,.26); padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
 .acct form { display: flex; flex-direction: column; gap: 10px; }
+.acct-head { display: flex; align-items: center; justify-content: space-between; }
+.acct .acct-head h2 { margin: 0; }
+.acct .change-form { gap: 7px; }
+.change-form .acct-head { margin-bottom: 5px; }
+.change-form .login { margin-top: 7px; }
+.acct label span { float: right; font-size: 12px; color: var(--muted); }
+.acct input[readonly] { color: var(--muted); }
+.acct .linkbtn:hover:not(:disabled) { color: var(--brass-hi); }
+.acct .err { overflow-wrap: anywhere; }
 .acct h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
 .acct label { font-size: 12px; color: var(--muted); }
 .acct input[type=text], .acct input[type=password] { width: 100%; box-sizing: border-box; height: 40px; border-radius: 6px; border: 1px solid rgba(255,255,255,.12);
@@ -65,8 +75,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outli
 .row label { display: flex; align-items: center; gap: 6px; }
 .linkbtn { background: none; border: 0; color: var(--ice); font-size: 12px; padding: 0; }
 .linkbtn:disabled { color: var(--dim); }
-.login { height: 42px; border-radius: 6px; border: 1px solid var(--brass); background: rgba(217,182,106,.12); color: var(--brass-hi); font-weight: 700; font-size: 15px; }
-.login:hover:not(:disabled) { background: rgba(217,182,106,.22); }
+.login { height: 42px; border-radius: 6px; border: 1px solid var(--brass-hi); background: linear-gradient(180deg, #f1d48f, #d5ad60); color: #251b09; font-weight: 700; font-size: 15px; }
+.login:hover:not(:disabled) { filter: brightness(1.09); }
 .login:disabled { border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: var(--muted); }
 .notice { font-size: 12px; color: var(--ok); }
 .err { font-size: 12px; color: var(--bad); line-height: 1.5; white-space: pre-line; }
@@ -75,7 +85,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outli
   display: grid; place-items: center; font: 700 18px var(--f-display); color: var(--brass-hi); flex: none; }
 .who b { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
 .who small { color: var(--muted); font-size: 12px; }
-.acct-foot { font-size: 12px; color: var(--muted); border-top: 1px solid rgba(255,255,255,.07); padding-top: 10px; display: flex; justify-content: flex-end; }
+.acct-foot { font-size: 12px; color: var(--muted); border-top: 1px solid rgba(255,255,255,.07); padding-top: 10px; display: flex; justify-content: space-between; }
 
 /* 底栏 */
 .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; padding: 0 26px; display: flex; align-items: center; gap: 24px; z-index: 4; }

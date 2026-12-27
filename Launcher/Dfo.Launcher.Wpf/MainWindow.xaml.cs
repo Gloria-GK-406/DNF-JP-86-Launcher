@@ -128,6 +128,7 @@ public partial class MainWindow : Window, ILauncherWindow
         if (this.shownAccount != account)
         {
             this.shownAccount = account;
+            this.OldPassword.Clear();
             this.AccountId.Text = this.shell.LoginId;
             this.Password.Clear();
             this.ConfirmPassword.Clear();
@@ -172,13 +173,27 @@ public partial class MainWindow : Window, ILauncherWindow
 
     private void MinimizeClicked(object sender, RoutedEventArgs e) => this.Minimize();
     private void CloseClicked(object sender, RoutedEventArgs e) => this.Close();
+    private void ShowPasswordChange(object sender, RoutedEventArgs e) => this.shell.ShowPasswordChange(this.AccountId.Text);
     private void ShowRegistration(object sender, RoutedEventArgs e) => this.shell.ShowRegister();
     private void ShowLogin(object sender, RoutedEventArgs e) => this.shell.ShowLogin();
     private async void SwitchAccount(object sender, RoutedEventArgs e) => await this.shell.SwitchAccountAsync();
 
     private async void SubmitAccount(object sender, RoutedEventArgs e)
     {
-        if (this.shell.Form == AccountForm.Register)
+        if (this.shell.Form == AccountForm.ChangePassword)
+        {
+            var change = this.shell.ChangePasswordAsync(this.AccountId.Text, this.OldPassword.Password,
+                this.Password.Password, this.ConfirmPassword.Password, this.lifetime.Token);
+            if (this.Password.Password == this.ConfirmPassword.Password)
+            {
+                this.OldPassword.Clear();
+                this.Password.Clear();
+            }
+
+            this.ConfirmPassword.Clear();
+            await change;
+        }
+        else if (this.shell.Form == AccountForm.Register)
         {
             var registration = this.shell.RegisterAsync(this.AccountId.Text, this.Password.Password, this.ConfirmPassword.Password);
             this.Password.Clear();

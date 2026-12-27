@@ -4,7 +4,7 @@
 
 ## 1. 用途
 
-单机启动器直接访问服务端的 gate 接口（`/api/gate/v1/status`、`register`、`login`），不经过网关，也不需要 CDN。玩家在 `Launcher.ini` 中写好服务端地址和 token 后，就可以注册、登录并进入游戏。
+单机启动器直接访问服务端的 gate 接口（`/api/gate/v1/status`、`register`、`login`、`password`），不经过网关，也不需要 CDN。玩家在 `Launcher.ini` 中写好服务端地址和 token 后，就可以注册、登录并进入游戏。
 
 单机版是独立项目，与联网版（`Launcher/Dfo.Launcher`）只共用 `Dfo.Launcher.Contracts`（协议模型）和 `Dfo.Launcher.Launching`（启动参数拼装与启动 `DNF.exe`）。接口约定见[游戏服务端接口约定](GameServer-Interface.md)，服务端的配置与行为见服务端仓 `Document/GateApi.md`。
 
@@ -155,6 +155,7 @@
 ## 8. 与联网版的差异
 
 - 没有资讯（公告与活动）、更新日志、设置页、内容更新、启动器自更新、检查并修复、齿轮菜单、网关维护与 PVF 不一致提示。
+- 登录卡和已登录账号卡均提供“修改密码”。输入旧密码、新密码和确认值后直连 Gate，成功后回到登录页，移除 `Launcher.local.preferences.json` 内该账号的旧密码。改密不依赖注册开关。联网版使用自己的偏好文件，两者互不改写。
 - 登录分两步：账号卡上的"登录"只在本地记下账号和密码；点"开始游戏"时才向服务端登录、拿到票据并启动 `DNF.exe`。勾选"记住账号和密码"时，联网登录成功后把账号和密码以明文 JSON 存进 `Launcher.local.preferences.json`，下次打开直接显示账号卡；不勾选时，联网登录成功的那一刻清除已保存的记录。
 - 游戏启动成功后单机版立即关闭窗口，不等待游戏退出，也没有可配置项。
 - 注册入口是否可用取决于服务端 status 的 `registration`。

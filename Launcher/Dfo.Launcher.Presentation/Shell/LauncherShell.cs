@@ -37,6 +37,7 @@ public enum AccountForm
 {
     Login,
     Register,
+    ChangePassword,
 }
 
 public enum GameRunState
@@ -239,10 +240,12 @@ public sealed class LauncherShell : IDisposable
 
     public bool CanSignIn => !this.IsAccountBusy && !this.SelfUpdateBlocks;
 
+    public bool CanChangePassword => this.Server == ServerState.Ready && this.Run == GameRunState.Idle && this.CanSignIn;
+
     public bool CanRegister =>
         this.Server == ServerState.Ready && this.RegistrationEnabled && !this.IsAccountBusy && !this.SelfUpdateBlocks;
 
-    public bool CanSwitchAccount => this.IsSignedIn && this.Run == GameRunState.Idle;
+    public bool CanSwitchAccount => this.IsSignedIn && this.Form == AccountForm.Login && this.Run == GameRunState.Idle;
 
     /// <summary>"检查并修复"：内容空闲、自更新不阻塞、游戏没在运行、目录是游戏客户端。维护中也可以。</summary>
     public bool CanRepair => !this.content.IsBusy && !this.SelfUpdateBlocks && this.Run == GameRunState.Idle
@@ -397,6 +400,106 @@ public sealed class LauncherShell : IDisposable
         }
 
         this.NotifyChanged();
+    }
+
+    public void ShowPasswordChange(string loginId)
+    {
+        if (!this.CanChangePassword)
+        {
+            return;
+        }
+
+        if (!this.IsSignedIn)
+        {
+            this.LoginId = loginId.Trim();
+        }
+
+        this.Form = AccountForm.ChangePassword;
+        this.ClearAccountMessages();
+        this.NotifyChanged();
+    }
+
+    public async Task ChangePasswordAsync(
+        string loginId,
+        string oldPassword,
+        string newPassword,
+        string confirmation,
+        CancellationToken cancellationToken = default)
+    {
+        if (this.Form != AccountForm.ChangePassword || !this.CanChangePassword)
+        {
+            return;
+        }
+
+        this.ClearAccountMessages();
+        if (!string.Equals(newPassword, confirmation, StringComparison.Ordinal))
+        {
+            this.FieldErrors = ["两次输入的新密码不一致。"];
+            this.NotifyChanged();
+            return;
+        }
+
+        if (!this.TryBeginAccountOperation())
+        {
+            return;
+        }
+
+        try
+        {
+            var request = new PasswordChangeRequest(this.IsSignedIn ? this.LoginId : loginId.Trim(), oldPassword, newPassword);
+            var result = await this.gateway.ChangePasswordAsync(request, cancellationToken);
+            if (!result.Succeeded)
+            {
+                this.AccountError = this.ApplyRejection(result.ErrorCode) ?? result.ErrorCode switch
+                {
+                    "invalid_credentials" => "账号或旧密码错误。",
+                    "unauthorized" or "too_many_requests" => "服务器认证失败，请联系管理员。",
+                    "service_unavailable" => "服务器暂不可用。",
+                    "invalid_request" when result.FieldErrors?.ContainsKey("newPassword") == true => "新密码须为 8–128 个字符，不能含 NUL。",
+                    _ => null,
+                };
+                if (this.AccountError is null)
+                {
+                    this.ApplyAccountError(result);
+                }
+
+                return;
+            }
+
+            this.password = string.Empty;
+            this.LoginId = request.LoginId;
+            this.IsSignedIn = false;
+            this.Form = AccountForm.Login;
+            this.LaunchError = null;
+            this.AccountNotice = "密码已修改，请用新密码登录。";
+            // Gate 已提交，不能因本地保存失败而提示玩家重试改密。
+            try
+            {
+                var saved = await this.preferences.LoadAsync(CancellationToken.None, ignoreReadErrors: false);
+                this.Remember = saved.Remember && saved.LoginId == request.LoginId;
+                if (this.Remember && saved.Password is not null)
+                {
+                    await this.preferences.SaveAsync(saved with { Password = null }, CancellationToken.None);
+                }
+            }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                this.AccountError = "本地旧密码清除失败，请检查文件权限。";
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            this.AccountError = "操作已取消。";
+        }
+        catch
+        {
+            this.log.Write("launcher_operation_failed");
+            this.AccountError = GenericFailure;
+        }
+        finally
+        {
+            this.EndAccountOperation();
+        }
     }
 
     public void ShowRegister()
@@ -1139,7 +1242,7 @@ public sealed class LauncherShell : IDisposable
             // 自更新阻塞时登录表单不可用，不提示去登录；横幅已说明。
             _ => this.IsSignedIn || blocked ? null : "请先在右侧登录",
         };
-        var enabled = hint is null && current.CanStartGame && this.SelfUpdateAllowsStart && this.serverInfo is not null;
+        var enabled = this.Form != AccountForm.ChangePassword && hint is null && current.CanStartGame && this.SelfUpdateAllowsStart && this.serverInfo is not null;
         return new(PrimaryActionKind.StartGame, "开始游戏", enabled, false, hint);
     }
 

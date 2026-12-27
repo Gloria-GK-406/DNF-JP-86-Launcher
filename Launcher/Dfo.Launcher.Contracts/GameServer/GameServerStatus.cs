@@ -18,6 +18,8 @@ public static class GameServerRoutes
     /// <summary>由 <c>login</c> 前缀得到登录路径，如 <c>/api/gate/v1</c> → <c>/api/gate/v1/login</c>。</summary>
     public static string LoginPath(string login) => Combine(login, LoginSuffix);
 
+    public static string PasswordPath(string login) => Combine(login, "/password");
+
     private static string Combine(string login, string suffix)
     {
         ArgumentException.ThrowIfNullOrEmpty(login);

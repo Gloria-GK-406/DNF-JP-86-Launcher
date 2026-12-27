@@ -74,6 +74,9 @@ public sealed class GatewayConnection(ILauncherConfigurationSource configuration
     public Task<GatewayResult<string>> GetLauncherManifestJsonAsync(CancellationToken cancellationToken) =>
         this.CallAsync(client => client.GetLauncherManifestJsonAsync(cancellationToken));
 
+    public Task<GatewayResult<PasswordChanged>> ChangePasswordAsync(PasswordChangeRequest request, CancellationToken cancellationToken) =>
+        this.CallAsync(client => client.ChangePasswordAsync(request, cancellationToken));
+
     public Task<GatewayResult<RegisterResponse>> RegisterAsync(string loginId, string password, CancellationToken cancellationToken) =>
         this.CallAsync(client => client.RegisterAsync(loginId, password, cancellationToken));
 

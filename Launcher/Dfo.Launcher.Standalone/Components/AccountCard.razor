@@ -1,7 +1,26 @@
 @inherits ShellComponent
 
 <aside class="acct glass">
-    @if (Shell.IsSignedIn)
+    @if (Shell.Form == AccountForm.ChangePassword)
+    {
+        <form class="change-form" @onsubmit="ChangePassword" @onsubmit:preventDefault>
+            <div class="acct-head">
+                <h2>修改密码</h2>
+                <button type="button" class="linkbtn" disabled="@Shell.IsAccountBusy" @onclick="Shell.ShowLogin">@(Shell.IsSignedIn ? "返回账号" : "返回登录")</button>
+            </div>
+            <label for="change-id">账号</label>
+            <input id="change-id" type="text" autocomplete="username" maxlength="256" readonly="@Shell.IsSignedIn" required @bind="loginInput" @bind:event="oninput" />
+            <label for="change-old">旧密码</label>
+            <input id="change-old" type="password" maxlength="257" autocomplete="current-password" required @bind="oldPasswordInput" @bind:event="oninput" />
+            <label for="change-new">新密码 <span>8–128 个字符</span></label>
+            <input id="change-new" type="password" maxlength="257" autocomplete="new-password" required @bind="passwordInput" @bind:event="oninput" />
+            <label for="change-confirm">确认新密码</label>
+            <input id="change-confirm" type="password" maxlength="257" autocomplete="new-password" required @bind="confirmInput" @bind:event="oninput" />
+            <Messages />
+            <button class="login" type="submit" disabled="@(!Shell.CanChangePassword)">@(Shell.IsAccountBusy ? "正在修改…" : "确认修改")</button>
+        </form>
+    }
+    else if (Shell.IsSignedIn)
     {
         <div class="who">
             <div class="ava">@Initial</div>
@@ -12,6 +31,7 @@
         </div>
         <Messages />
         <div class="acct-foot">
+            <button class="linkbtn change-entry" disabled="@(!Shell.CanChangePassword)" @onclick="ShowPasswordChange">修改密码</button>
             <button class="linkbtn" disabled="@(!Shell.CanSwitchAccount)" @onclick="() => Shell.SwitchAccountAsync()">切换账号</button>
         </div>
     }
@@ -20,11 +40,11 @@
         <form @onsubmit="Register">
             <h2>注册账号</h2>
             <label for="reg-id">账号</label>
-            <input id="reg-id" type="text" autocomplete="off" maxlength="64" @bind="loginInput" @bind:event="oninput" />
-            <label for="reg-pwd">密码</label>
-            <input id="reg-pwd" type="password" autocomplete="new-password" maxlength="128" @bind="passwordInput" @bind:event="oninput" />
+            <input id="reg-id" type="text" autocomplete="off" maxlength="256" @bind="loginInput" @bind:event="oninput" />
+            <label for="reg-pwd">密码 <span>8–128 个字符</span></label>
+            <input id="reg-pwd" type="password" maxlength="257" autocomplete="new-password" @bind="passwordInput" @bind:event="oninput" />
             <label for="reg-pwd2">确认密码</label>
-            <input id="reg-pwd2" type="password" autocomplete="new-password" maxlength="128" @bind="confirmInput" @bind:event="oninput" />
+            <input id="reg-pwd2" type="password" maxlength="257" autocomplete="new-password" @bind="confirmInput" @bind:event="oninput" />
             <Messages />
             <button class="login" type="submit" disabled="@(!Shell.CanRegister)">@(Shell.IsAccountBusy ? "正在注册…" : "注册")</button>
             <div class="row"><span></span><button type="button" class="linkbtn" disabled="@Shell.IsAccountBusy" @onclick="Shell.ShowLogin">返回登录</button></div>
@@ -33,11 +53,14 @@
     else
     {
         <form @onsubmit="SignIn">
-            <h2>账号登录</h2>
+            <div class="acct-head">
+                <h2>账号登录</h2>
+                <button class="linkbtn change-entry" type="button" disabled="@(!Shell.CanChangePassword)" @onclick="ShowPasswordChange">修改密码</button>
+            </div>
             <label for="uid">账号</label>
-            <input id="uid" type="text" autocomplete="username" maxlength="64" @bind="loginInput" @bind:event="oninput" />
+            <input id="uid" type="text" autocomplete="username" maxlength="256" @bind="loginInput" @bind:event="oninput" />
             <label for="pwd">密码</label>
-            <input id="pwd" type="password" autocomplete="current-password" maxlength="128" @bind="passwordInput" @bind:event="oninput" />
+            <input id="pwd" type="password" maxlength="257" autocomplete="current-password" @bind="passwordInput" @bind:event="oninput" />
             <div class="row">
                 <label><input type="checkbox" @bind="remember" /> 记住账号和密码</label>
                 @if (Shell.RegistrationEnabled)
@@ -53,6 +76,7 @@
 
 @code {
     private string loginInput = string.Empty;
+    private string oldPasswordInput = string.Empty;
     private string passwordInput = string.Empty;
     private string confirmInput = string.Empty;
     private bool remember;
@@ -78,6 +102,7 @@
     private void ResetInputs()
     {
         shown = (Shell.IsSignedIn, Shell.Form);
+        oldPasswordInput = string.Empty;
         loginInput = Shell.LoginId;
         passwordInput = string.Empty;
         confirmInput = string.Empty;
@@ -88,6 +113,20 @@
     {
         Shell.SignIn(loginInput, passwordInput, remember);
         passwordInput = string.Empty;
+    }
+
+    private void ShowPasswordChange() => Shell.ShowPasswordChange(loginInput);
+
+    private async Task ChangePassword()
+    {
+        var change = Shell.ChangePasswordAsync(loginInput, oldPasswordInput, passwordInput, confirmInput);
+        if (passwordInput == confirmInput)
+        {
+            oldPasswordInput = passwordInput = string.Empty;
+        }
+
+        confirmInput = string.Empty;
+        await change;
     }
 
     private async Task Register()

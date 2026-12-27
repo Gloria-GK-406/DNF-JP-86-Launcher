@@ -136,6 +136,16 @@ internal sealed class FakeGateway : ILauncherGateway
     public Task<GatewayResult<string>> GetLauncherManifestJsonAsync(CancellationToken cancellationToken) =>
         throw new InvalidOperationException("The shell never reads manifests itself.");
 
+    public GatewayResult<PasswordChanged> PasswordResult { get; set; } = new(new PasswordChanged());
+
+    public PasswordChangeRequest? LastChange { get; private set; }
+
+    public Task<GatewayResult<PasswordChanged>> ChangePasswordAsync(PasswordChangeRequest request, CancellationToken cancellationToken)
+    {
+        this.LastChange = request;
+        return Task.FromResult(this.PasswordResult);
+    }
+
     public Task<GatewayResult<RegisterResponse>> RegisterAsync(string loginId, string password, CancellationToken cancellationToken)
     {
         this.Registrations.Add((loginId, password));
@@ -282,7 +292,7 @@ internal sealed class MemoryPreferencesStore : ILauncherPreferencesStore
 
     public List<LauncherPreferences> Saved { get; } = [];
 
-    public ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken) => ValueTask.FromResult(this.Loaded);
+    public ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken, bool ignoreReadErrors = true) => ValueTask.FromResult(this.Loaded);
 
     public ValueTask SaveAsync(LauncherPreferences preferences, CancellationToken cancellationToken)
     {

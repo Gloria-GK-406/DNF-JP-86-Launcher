@@ -6,17 +6,17 @@
 
 共享模型与校验代码在 `Launcher/Dfo.Launcher.Contracts`：
 - `GameServer` 命名空间：`GameServerStatus`、`GameServerStatusValidator`、`GameServerRoutes`；
-- `Gateway` 命名空间：`CredentialsRequest`、`RegisterResponse`、`LoginResponse`、`ApiError`。
+- `Gateway` 命名空间：`CredentialsRequest`、`PasswordChangeRequest`、`RegisterResponse`、`LoginResponse`、`ApiError`。
 
 ## 1. 目的
 
 - 网关绑定服务端时，确认对方是合法的游戏服务端，并取得启动所需的信息：启动方式、Channel 公共地址、是否开放注册。
 - 网关每 10 秒轮询一次服务端状态，判定为健康、无效或失联，并用 `pvfSha256` 与当前有效版本文件中 `Script.pvf` 的 sha256 比对。
-- 网关把启动器的注册、登录请求转发给服务端，原样返回结果。单机启动器则直接调用同样的接口。
+- 网关把启动器的注册、登录、改密请求转发给服务端，原样返回结果。单机启动器则直接调用同样的接口。
 
 ## 2. 认证与地址
 
-- 三个接口都在 `/api/gate/v1/` 下，全部要求 `Authorization: Bearer <token>`，scheme 不区分大小写。
+- 四个接口都在 `/api/gate/v1/` 下，全部要求 `Authorization: Bearer <token>`，scheme 不区分大小写。
 - token 由服务端配置提供，键为 `LauncherAuth:GateToken`，也可用环境变量 `LauncherAuth__GateToken` 提供，环境变量优先。token 至少 32 个字符。
   - 网关：运营在后台绑定服务端时填写 token，网关保存后不再以明文返回给后台页面。
   - 单机启动器：token 写在 `Launcher.ini` 里。
@@ -44,7 +44,7 @@ Authorization: Bearer <token>
 | `launch` | string | 是 | `DNF.exe` 的启动方式，如 `a21`，非空。网关原样转给启动器。 |
 | `channel` | object | 是 | Channel 公共地址：`host`（string，非空）、`port`（int，1–65535）。网关原样转给启动器，不另存。 |
 | `gamePorts` | int[] | 否 | Game 端口，每项 1–65535。网关只展示。 |
-| `login` | string | 是 | 注册、登录接口相对绑定地址的路径前缀，目前为 `/api/gate/v1`。必须以 `/` 开头，不能以 `//` 开头，不能含 `?`、`#`、`\`。末尾的 `/` 会被去掉。 |
+| `login` | string | 是 | 注册、登录、改密接口相对绑定地址的路径前缀，目前为 `/api/gate/v1`。必须以 `/` 开头，不能以 `//` 开头，不能含 `?`、`#`、`\`。末尾的 `/` 会被去掉。 |
 | `admin` | string | 否 | 服务端 GM 后台地址，后台显示为"后台路径"。 |
 | `registration` | bool | 是 | 是否开放注册。网关原样转给启动器。 |
 
@@ -83,13 +83,14 @@ Authorization: Bearer <token>
 - 健康状况只描述服务端本身，与网关的维护开关无关。
 - 网关只有在服务端健康时才可能返回 `ready`；另外还要求 `pvfSha256` 与当前有效版本文件中 `Script.pvf` 的 sha256 一致。有效版本文件里没有 `Script.pvf` 条目时，不做这项比较。
 
-## 4. 注册与登录
+## 4. 注册、登录与改密
 
 路径由状态响应的 `login` 字段给出：
 
 ```
 POST {绑定地址}{login}/register
 POST {绑定地址}{login}/login
+POST {绑定地址}{login}/password
 Authorization: Bearer <token>
 X-Forwarded-For: <启动器客户端 IP>（只由网关添加）
 Content-Type: application/json
@@ -99,6 +100,9 @@ Content-Type: application/json
 |---|---|---|
 | `register` | `{ "loginId": "…", "password": "…" }` | 201 `{ "loginId": "…" }` |
 | `login` | `{ "loginId": "…", "password": "…" }` | 200 `{ "mId": "…", "ticket": "…", "expiresAtUtc": "…", "channel": { "host": "…", "port": 7001 } }` |
+| `password` | `{ "loginId": "…", "oldPassword": "…", "newPassword": "…" }` | 204，无响应体 |
+
+改密要求 HTTP 和游戏服务就绪。旧密码按登录规则校验，新密码沿用注册规则（8–128 个 Unicode 标量值，不能含 NUL）。字段错误沿用请求字段名。网关转发改密请求的上限是 8192 字节，与 Gate 一致。注册和登录的网关上限仍为 4096 字节。
 
 错误响应体统一为 `{ "code": "…", "message": "…", "fieldErrors": { "字段": "错误" } }`，`fieldErrors` 可以省略或为 null。
 
@@ -106,7 +110,7 @@ Content-Type: application/json
 |---|---|---|
 | 400 | `invalid_request` | 请求字段无效，可带 `fieldErrors` |
 | 401 | `unauthorized` | token 缺失或不匹配 |
-| 401 | `invalid_credentials` | 登录时账号或密码错误 |
+| 401 | `invalid_credentials` | 账号不存在，或登录密码、改密旧密码错误 |
 | 429 | `too_many_requests` | 该来源 token 错误次数过多 |
 | 404 | `not_found` | 服务端未配置 gate token |
 | 409 | `account_exists` | 注册时账号已存在 |
@@ -119,9 +123,9 @@ Content-Type: application/json
 - 转发时带上绑定的 Bearer token 和 `X-Forwarded-For`（启动器客户端的 IP）。服务端只对带有效 token 的请求采信这个头。
 - 服务端返回的状态码和响应体原样转给启动器，错误响应也一样。登录响应中的 `channel` 由服务端给出，网关不改写。
 - 网关不记录、不缓存密码和票据。
-- 注册、登录返回 401 或 429 时，网关同样原样转发，健康判定只看状态接口。启动器按 `code` 区分：
+- 注册、登录、改密返回 401 或 429 时，网关同样原样转发，健康判定只看状态接口。启动器按 `code` 区分：
   - `invalid_credentials` 提示账号或密码错误；
-  - 其他错误显示服务端给出的消息。
+  - 改密时账号或旧密码错误使用同一提示。token 错误、服务未就绪和字段错误分别提示。
 
 ## 5. 兼容规则
 
