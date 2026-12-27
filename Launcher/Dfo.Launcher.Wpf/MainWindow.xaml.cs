@@ -36,6 +36,7 @@ public partial class MainWindow : Window, ILauncherWindow
     private ContentPromptKind? visiblePrompt;
     private IInputElement? overlayReturnFocus;
     private (bool SignedIn, AccountForm Form)? shownAccount;
+    private bool shownRemember;
     private int slide;
     private int refreshPosted;
     private bool loadingNews;
@@ -134,6 +135,18 @@ public partial class MainWindow : Window, ILauncherWindow
             this.ConfirmPassword.Clear();
             this.RememberAccount.IsChecked = this.shell.Remember;
         }
+        else if (!this.shownRemember && this.shell.Remember && account == (false, AccountForm.Login))
+        {
+            // 切换账号后只保留账号。异步读取偏好时仍在同一张登录卡，只回填尚未编辑的表单。
+            using var password = this.Password.SecurePassword;
+            if (this.AccountId.Text.Length == 0 && password.Length == 0)
+            {
+                this.AccountId.Text = this.shell.LoginId;
+                this.RememberAccount.IsChecked = true;
+            }
+        }
+
+        this.shownRemember = this.shell.Remember;
 
         var rate = this.rates.FirstOrDefault(choice => choice.Value == this.shell.DownloadRateLimit);
         var behavior = this.behaviors.FirstOrDefault(choice => choice.Value == this.shell.AfterLaunch);
