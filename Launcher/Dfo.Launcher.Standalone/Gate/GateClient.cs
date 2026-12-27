@@ -70,6 +70,19 @@ public sealed class GateClient : IGateClient
             cancellationToken);
     }
 
+    public Task<GateResult<PasswordChanged>> ChangePasswordAsync(string login, PasswordChangeRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return this.SendAsync(
+            HttpMethod.Post,
+            this.Resolve(login, GameServerRoutes.PasswordPath),
+            request,
+            static (response, token) => response.StatusCode == System.Net.HttpStatusCode.NoContent
+                ? Task.FromResult(new GateResult<PasswordChanged>(GateOutcome.Ok, new PasswordChanged(), HttpStatus: 204))
+                : ClassifyCredentialsAsync<PasswordChanged>(response, 204, token),
+            cancellationToken);
+    }
+
     public Task<GateResult<LoginResponse>> LoginAsync(string login, CredentialsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -241,7 +254,7 @@ public sealed class GateClient : IGateClient
     private async Task<GateResult<T>> SendAsync<T>(
         HttpMethod method,
         Uri uri,
-        CredentialsRequest? body,
+        object? body,
         Func<HttpResponseMessage, CancellationToken, Task<GateResult<T>>> classify,
         CancellationToken cancellationToken)
         where T : class

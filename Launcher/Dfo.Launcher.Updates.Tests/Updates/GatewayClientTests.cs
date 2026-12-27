@@ -190,6 +190,23 @@ public sealed class GatewayClientTests
         Assert.DoesNotContain("secret", result.Message!, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.NoContent, true)]
+    [InlineData(HttpStatusCode.OK, false)]
+    public async Task ChangePasswordRequiresNoContent(HttpStatusCode status, bool success)
+    {
+        var handler = new StubGatewayHandler(_ => new HttpResponseMessage(status));
+        using var client = handler.CreateClient();
+        var change = new PasswordChangeRequest("player", "secret-1", "secret-2");
+
+        var result = await client.ChangePasswordAsync(change, CancellationToken.None);
+
+        Assert.Equal(success, result.Succeeded);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("/root/api/launcher/v2/password", request.PathAndQuery);
+        Assert.Equal(change, JsonSerializer.Deserialize<PasswordChangeRequest>(request.Body!, ContractJson.Options));
+    }
+
     [Fact]
     public async Task LoginAndRegisterPostOnlyCredentialsLikeV1()
     {

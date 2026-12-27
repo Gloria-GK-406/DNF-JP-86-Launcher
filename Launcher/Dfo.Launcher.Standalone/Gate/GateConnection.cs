@@ -7,7 +7,7 @@ namespace Dfo.Launcher.Standalone.Gate;
 /// <summary>按当前 <c>Launcher.ini</c> 指向服务端的 gate 客户端；配置修好后重试即可换到新地址或新 token。</summary>
 public interface IGateConnection : IGateClient
 {
-    /// <summary>是否已经 <see cref="Configure"/> 过。未配置时调用三个接口会抛出 <see cref="InvalidOperationException"/>。</summary>
+    /// <summary>是否已经 <see cref="Configure"/> 过。未配置时调用接口会抛出 <see cref="InvalidOperationException"/>。</summary>
     bool IsConfigured { get; }
 
     /// <summary>指向新的配置；<c>(BaseUrl, Token)</c> 与当前相同时什么也不做。</summary>
@@ -72,6 +72,9 @@ public sealed class GateConnection : IGateConnection
 
     public Task<GateResult<GameServerStatus>> GetStatusAsync(CancellationToken cancellationToken) =>
         this.GetClient().GetStatusAsync(cancellationToken);
+
+    public Task<GateResult<PasswordChanged>> ChangePasswordAsync(string login, PasswordChangeRequest request, CancellationToken cancellationToken) =>
+        this.GetClient().ChangePasswordAsync(login, request, cancellationToken);
 
     public Task<GateResult<RegisterResponse>> RegisterAsync(string login, CredentialsRequest request, CancellationToken cancellationToken) =>
         this.GetClient().RegisterAsync(login, request, cancellationToken);

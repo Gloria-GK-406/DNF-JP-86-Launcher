@@ -17,13 +17,16 @@ internal sealed class ShellViewState
             ServerState.ConfigError or ServerState.Unreachable => Brushes.LightCoral,
             _ => Brushes.SandyBrown,
         };
-        this.SignedIn = shell.IsSignedIn;
+        this.IsPasswordChange = shell.Form == AccountForm.ChangePassword;
+        this.AccountLocked = this.IsPasswordChange && shell.IsSignedIn;
+        this.SignedIn = shell.IsSignedIn && !this.IsPasswordChange;
+        this.CanChangePassword = shell.CanChangePassword;
         this.LoginId = shell.LoginId;
         this.RememberStatus = shell.Remember ? "已记住账号和密码" : "仅本次登录有效";
         this.IsRegistration = shell.Form == AccountForm.Register;
         this.RegistrationEnabled = shell.RegistrationEnabled;
         this.CanRegister = shell.CanRegister;
-        this.CanSubmit = this.IsRegistration ? shell.CanRegister : shell.CanSignIn;
+        this.CanSubmit = this.IsPasswordChange ? shell.CanChangePassword : this.IsRegistration ? shell.CanRegister : shell.CanSignIn;
         this.AccountIdle = !shell.IsAccountBusy;
         this.CanSwitchAccount = shell.CanSwitchAccount;
         this.AccountDefault = home && !this.SignedIn;
@@ -49,7 +52,14 @@ internal sealed class ShellViewState
     public string LoginId { get; }
     public string AccountInitial => this.LoginId.Length > 0 ? this.LoginId[..1].ToUpperInvariant() : "?";
     public string RememberStatus { get; }
-    public bool IsLogin => !this.IsRegistration;
+    public bool IsLogin => !this.NeedsConfirmation;
+    public bool NeedsConfirmation => this.IsRegistration || this.IsPasswordChange;
+    public bool IsPasswordChange { get; }
+    public bool CanChangePassword { get; }
+    public bool AccountLocked { get; }
+    public string BackLabel => this.AccountLocked ? "返回账号" : "返回登录";
+    public string PasswordLabel => this.IsPasswordChange ? "新密码" : "密码";
+    public string ConfirmLabel => this.IsPasswordChange ? "确认新密码" : "确认密码";
     public bool IsRegistration { get; }
     public bool RegistrationEnabled { get; }
     public bool CanRegister { get; }
@@ -57,8 +67,11 @@ internal sealed class ShellViewState
     public bool CanSubmit { get; }
     public bool AccountIdle { get; }
     public bool AccountDefault { get; }
-    public string AccountTitle => this.IsRegistration ? "注册账号" : "账号登录";
-    public string AccountAction => this.IsRegistration ? (this.AccountIdle ? "注册" : "正在注册…") : "登录";
+    public string AccountTitle => this.IsPasswordChange ? "修改密码" : this.IsRegistration ? "注册账号" : "账号登录";
+    public string AccountAction => this.IsPasswordChange ? (this.AccountIdle ? "确认修改" : "正在修改…")
+        : this.IsRegistration ? (this.AccountIdle ? "注册" : "正在注册…") : "登录";
+    public bool HasAccountNotice => !string.IsNullOrEmpty(this.AccountNotice);
+    public bool HasAccountError => !string.IsNullOrEmpty(this.AccountError);
     public string? AccountNotice { get; }
     public string AccountError { get; }
     public bool CanRepair { get; }

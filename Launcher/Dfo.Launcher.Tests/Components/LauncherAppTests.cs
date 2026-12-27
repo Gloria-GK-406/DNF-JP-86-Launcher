@@ -2,6 +2,7 @@ using Bunit;
 using Dfo.Launcher.Components;
 using Dfo.Launcher.Content;
 using Dfo.Launcher.Contracts.Gateway;
+using Dfo.Launcher.Preferences;
 using Dfo.Launcher.Settings;
 using Dfo.Launcher.Shell;
 using Dfo.Launcher.Tests.Shell;
@@ -78,6 +79,57 @@ public sealed class LauncherAppTests : IDisposable
         app.WaitForAssertion(() => Assert.Equal("账号或密码错误。", app.Find(".acct .err").TextContent));
         Assert.Equal("player", app.Find("#uid").GetAttribute("value"));
         Assert.Equal(string.Empty, app.Find("#pwd").GetAttribute("value") ?? string.Empty);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Account_card_restores_the_id_after_password_removal_without_overwriting_edits(bool editing)
+    {
+        this.harness.Preferences.Loaded = new LauncherPreferences("remembered", null, true);
+        this.shell = this.harness.Create();
+        this.context.Services.AddSingleton(this.shell);
+        var card = this.context.Render<AccountCard>();
+        if (editing)
+        {
+            await card.InvokeAsync(() => card.Find("#uid").Input("typing"));
+        }
+
+        await card.InvokeAsync(() => this.shell.InitializeAsync());
+
+        Assert.Equal(editing ? "typing" : "remembered", card.Find("#uid").GetAttribute("value"));
+        Assert.Equal(!editing, card.Find("input[type=checkbox]").HasAttribute("checked"));
+        Assert.Empty(card.Find("#pwd").GetAttribute("value") ?? "");
+    }
+
+    [Fact]
+    public void Password_form_keeps_the_id_but_never_copies_the_login_password()
+    {
+        var app = this.Render();
+        app.WaitForAssertion(() => Assert.False(app.Find(".change-entry").HasAttribute("disabled")));
+        Input(app, "#uid", "player");
+        Input(app, "#pwd", "private");
+        Click(app, ".change-entry");
+        Assert.Equal("修改密码", app.Find(".acct h2").TextContent);
+        Assert.Equal("player", app.Find("#change-id").GetAttribute("value"));
+        Assert.All(app.FindAll(".acct input[type=password]"), input => Assert.Empty(input.GetAttribute("value") ?? ""));
+
+        Input(app, "#change-old", "secret-1");
+        Input(app, "#change-new", "secret-2");
+        Input(app, "#change-confirm", "secret-3");
+        Submit(app, ".acct form");
+        Assert.Contains("不一致", app.Find(".acct .err").TextContent);
+        Assert.Null(this.harness.Gateway.LastChange);
+
+        Input(app, "#change-old", "secret-1");
+        Input(app, "#change-new", "secret-2");
+        Input(app, "#change-confirm", "secret-2");
+        Submit(app, ".acct form");
+        app.WaitForAssertion(() => Assert.Equal("账号登录", app.Find(".acct h2").TextContent));
+        Assert.Equal(new PasswordChangeRequest("player", "secret-1", "secret-2"), this.harness.Gateway.LastChange);
+        Assert.Equal("player", app.Find("#uid").GetAttribute("value"));
+        Assert.Empty(app.Find("#pwd").GetAttribute("value") ?? "");
+        Assert.Contains("密码已修改", app.Find(".notice").TextContent);
     }
 
     [Fact]

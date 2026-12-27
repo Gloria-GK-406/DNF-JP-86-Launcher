@@ -10,7 +10,7 @@ public sealed record LauncherPreferences(string? LoginId, string? Password, bool
 
 public interface ILauncherPreferencesStore
 {
-    ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken);
+    ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken, bool ignoreReadErrors = true);
 
     ValueTask SaveAsync(LauncherPreferences preferences, CancellationToken cancellationToken);
 }
@@ -22,7 +22,7 @@ public sealed class JsonLauncherPreferencesStore(string path) : ILauncherPrefere
     /// <summary>The real launcher keeps this file in the game directory, not in a versioned <c>launcher/app-&lt;v&gt;/</c> directory.</summary>
     public const string FileName = "Launcher.preferences.json";
 
-    public async ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken)
+    public async ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken, bool ignoreReadErrors = true)
     {
         try
         {
@@ -36,7 +36,8 @@ public sealed class JsonLauncherPreferencesStore(string path) : ILauncherPrefere
                 : LauncherPreferences.Empty;
         }
         catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or JsonException)
+            exception is FileNotFoundException or DirectoryNotFoundException
+            || (ignoreReadErrors && exception is IOException or UnauthorizedAccessException or JsonException))
         {
             return LauncherPreferences.Empty;
         }

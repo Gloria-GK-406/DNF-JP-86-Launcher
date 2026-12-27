@@ -95,7 +95,13 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                        <Border Width="306" Style="{StaticResource Panel}" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                        <Border Width="316" Style="{StaticResource Panel}" HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderThickness="1,2,1,1">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0.35,1">
+                                    <GradientStop Color="#EF1E2E44" Offset="0" />
+                                    <GradientStop Color="#EF09101E" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
                             <ScrollViewer MaxHeight="500" VerticalScrollBarVisibility="Auto">
                                 <Grid>
                                     <StackPanel Visibility="{Binding SignedIn, Converter={StaticResource VisibleWhen}}">
@@ -108,29 +114,52 @@
                                                 <TextBlock Text="{Binding RememberStatus}" Foreground="{StaticResource Muted}" FontSize="12" />
                                             </StackPanel>
                                         </DockPanel>
-                                        <Button Content="切换账号" HorizontalAlignment="Right" IsEnabled="{Binding CanSwitchAccount}" Style="{StaticResource Nav}" Click="SwitchAccount" />
+                                        <Grid>
+                                            <Button Content="修改密码" IsEnabled="{Binding CanChangePassword}" Style="{StaticResource Nav}"
+                                                    Foreground="{StaticResource Ice}" Padding="6,4" Click="ShowPasswordChange" HorizontalAlignment="Left" />
+                                            <Button Content="切换账号" HorizontalAlignment="Right" IsEnabled="{Binding CanSwitchAccount}" Style="{StaticResource Nav}" Click="SwitchAccount" />
+                                        </Grid>
                                     </StackPanel>
                                     <StackPanel Visibility="{Binding ShowAccountForm, Converter={StaticResource VisibleWhen}}">
-                                        <TextBlock Text="{Binding AccountTitle}" FontWeight="Bold" FontSize="18" Margin="0,0,0,12" />
+                                        <DockPanel Margin="0,0,0,12">
+                                            <Button Content="修改密码" IsEnabled="{Binding CanChangePassword}" Style="{StaticResource Nav}"
+                                                    Foreground="{StaticResource Ice}" Padding="6,4" Click="ShowPasswordChange" DockPanel.Dock="Right"
+                                                    Visibility="{Binding IsLogin, Converter={StaticResource VisibleWhen}}" />
+                                            <Button Content="{Binding BackLabel}" DockPanel.Dock="Right" Visibility="{Binding NeedsConfirmation, Converter={StaticResource VisibleWhen}}"
+                                                    IsEnabled="{Binding AccountIdle}" Style="{StaticResource Nav}" Padding="6,4" Foreground="{StaticResource Ice}" Click="ShowLogin" />
+                                            <TextBlock Text="{Binding AccountTitle}" FontWeight="Bold" FontSize="18" />
+                                        </DockPanel>
                                         <TextBlock Text="账号" Foreground="{StaticResource Muted}" />
-                                        <TextBox x:Name="AccountId" MaxLength="64" AutomationProperties.Name="账号" />
-                                        <TextBlock Text="密码" Foreground="{StaticResource Muted}" />
-                                        <PasswordBox x:Name="Password" MaxLength="128" AutomationProperties.Name="密码" />
-                                        <StackPanel Visibility="{Binding IsRegistration, Converter={StaticResource VisibleWhen}}">
-                                            <TextBlock Text="确认密码" Foreground="{StaticResource Muted}" />
-                                            <PasswordBox x:Name="ConfirmPassword" MaxLength="128" AutomationProperties.Name="确认密码" />
+                                        <TextBox x:Name="AccountId" MaxLength="256" IsReadOnly="{Binding AccountLocked}" AutomationProperties.Name="账号" />
+                                        <StackPanel Visibility="{Binding IsPasswordChange, Converter={StaticResource VisibleWhen}}">
+                                            <TextBlock Text="旧密码" Foreground="{StaticResource Muted}" />
+                                            <PasswordBox x:Name="OldPassword" MaxLength="257" AutomationProperties.Name="旧密码" />
+                                        </StackPanel>
+                                        <Grid>
+                                            <TextBlock Text="{Binding PasswordLabel}" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Text="8–128 个字符" HorizontalAlignment="Right" FontSize="12" Foreground="{StaticResource Muted}"
+                                                       Visibility="{Binding NeedsConfirmation, Converter={StaticResource VisibleWhen}}" />
+                                        </Grid>
+                                        <PasswordBox x:Name="Password" MaxLength="257" AutomationProperties.Name="{Binding PasswordLabel}" />
+                                        <StackPanel Visibility="{Binding NeedsConfirmation, Converter={StaticResource VisibleWhen}}">
+                                            <TextBlock Text="{Binding ConfirmLabel}" Foreground="{StaticResource Muted}" />
+                                            <PasswordBox x:Name="ConfirmPassword" MaxLength="257" AutomationProperties.Name="{Binding ConfirmLabel}" />
                                         </StackPanel>
                                         <DockPanel Visibility="{Binding IsLogin, Converter={StaticResource VisibleWhen}}" Margin="0,0,0,5">
                                             <Button DockPanel.Dock="Right" Content="注册账号" Visibility="{Binding RegistrationEnabled, Converter={StaticResource VisibleWhen}}"
                                                     IsEnabled="{Binding CanRegister}" Style="{StaticResource Nav}" Click="ShowRegistration" />
                                             <CheckBox x:Name="RememberAccount" Content="记住账号和密码" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" />
                                         </DockPanel>
-                                        <TextBlock Text="{Binding AccountNotice}" Foreground="{StaticResource Ice}" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding AccountError}" Foreground="{StaticResource Error}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding AccountNotice}" Visibility="{Binding HasAccountNotice, Converter={StaticResource VisibleWhen}}" Foreground="{StaticResource Ice}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding AccountError}" Visibility="{Binding HasAccountError, Converter={StaticResource VisibleWhen}}" Foreground="{StaticResource Error}" TextWrapping="Wrap" />
                                         <Button Content="{Binding AccountAction}" IsDefault="{Binding AccountDefault}" IsEnabled="{Binding CanSubmit}"
-                                                Style="{StaticResource Accent}" Margin="0,8,0,0" Click="SubmitAccount" />
-                                        <Button Content="返回登录" Visibility="{Binding IsRegistration, Converter={StaticResource VisibleWhen}}"
-                                                IsEnabled="{Binding AccountIdle}" HorizontalAlignment="Right" Style="{StaticResource Nav}" Click="ShowLogin" />
+                                                Style="{StaticResource Accent}" Margin="0,8,0,0" Height="42" Click="SubmitAccount">
+                                            <Button.ContentTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" Foreground="#241906" FontSize="15" FontWeight="Bold" />
+                                                </DataTemplate>
+                                            </Button.ContentTemplate>
+                                        </Button>
                                     </StackPanel>
                                 </Grid>
                             </ScrollViewer>

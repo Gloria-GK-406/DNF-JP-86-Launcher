@@ -56,6 +56,8 @@ public interface IGatewayClient : IDisposable
 
     Task<GatewayResult<RegisterResponse>> RegisterAsync(string loginId, string password, CancellationToken cancellationToken);
 
+    Task<GatewayResult<PasswordChanged>> ChangePasswordAsync(PasswordChangeRequest request, CancellationToken cancellationToken);
+
     Task<GatewayResult<LoginResponse>> LoginAsync(string loginId, string password, CancellationToken cancellationToken);
 
     /// <summary>为有效版本的对象申请下载链接（<see cref="GatewayRoutes.Downloads"/>）。</summary>
@@ -149,6 +151,16 @@ public sealed class GatewayClient : IGatewayClient
             () => CreateCredentialsRequest(GatewayRoutes.Register, loginId, password),
             ReadJsonAsync<RegisterResponse>,
             cancellationToken);
+
+    public Task<GatewayResult<PasswordChanged>> ChangePasswordAsync(PasswordChangeRequest request, CancellationToken cancellationToken) =>
+        this.SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Post, GatewayRoutes.Password)
+            {
+                Content = JsonContent.Create(request, options: ContractJson.Options),
+            },
+            static (_, _) => Task.FromResult<PasswordChanged?>(new PasswordChanged()),
+            cancellationToken,
+            expectedStatus: 204);
 
     public Task<GatewayResult<LoginResponse>> LoginAsync(string loginId, string password, CancellationToken cancellationToken) =>
         this.SendAsync(
@@ -262,7 +274,8 @@ public sealed class GatewayClient : IGatewayClient
     private async Task<GatewayResult<T>> SendAsync<T>(
         Func<HttpRequestMessage> createRequest,
         Func<HttpContent, CancellationToken, Task<T?>> readValue,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? expectedStatus = null)
         where T : class
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -290,6 +303,11 @@ public sealed class GatewayClient : IGatewayClient
 
             if (response.IsSuccessStatusCode)
             {
+                if (expectedStatus.HasValue && status != expectedStatus)
+                {
+                    return InvalidResponse<T>(status);
+                }
+
                 var value = await readValue(response.Content, operationToken).ConfigureAwait(false);
                 return value is null
                     ? InvalidResponse<T>(status)

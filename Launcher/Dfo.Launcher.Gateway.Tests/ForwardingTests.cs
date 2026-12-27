@@ -43,6 +43,61 @@ public sealed class ForwardingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PasswordChangeForwardsIdentityAndOnlyTheNewPasswordWorks()
+    {
+        await this.ReadyAsync();
+        var old = new CredentialsRequest("player1", "secret-1");
+        var next = old with { Password = "secret-2" };
+        this.host.Server.AddAccount(old.LoginId, old.Password);
+
+        using var response = await this.host.Client.PostAsJsonAsync(GatewayRoutes.Password,
+            new PasswordChangeRequest(old.LoginId, old.Password, next.Password), ContractJson.Options);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync());
+        var request = Assert.Single(this.host.Server.Requests);
+        Assert.Equal("/api/gate/v1/password", request.Path);
+        Assert.True(request.AuthorizationValid);
+        Assert.Equal(GatewayTestHost.ClientIp.ToString(), request.ForwardedFor);
+        using var denied = await this.PostAsync(GatewayRoutes.Login, old);
+        using var accepted = await this.PostAsync(GatewayRoutes.Login, next);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(MockGameServerMode.Unauthorized, 401, "unauthorized")]
+    [InlineData(MockGameServerMode.NotReady, 503, "service_unavailable")]
+    [InlineData(MockGameServerMode.Down, 503, "server_unavailable")]
+    public async Task PasswordChangeHandlesServerFailureBetweenPolls(MockGameServerMode mode, int status, string code)
+    {
+        await this.ReadyAsync();
+        this.host.Server.SetMode(mode);
+        using var response = await this.host.Client.PostAsJsonAsync(GatewayRoutes.Password,
+            new PasswordChangeRequest("player1", "secret-1", "secret-2"), ContractJson.Options);
+
+        Assert.Equal(status, (int)response.StatusCode);
+        Assert.Equal(code, (await TestData.ReadErrorAsync(response)).Code);
+    }
+
+    [Fact]
+    public async Task PasswordChangeForwardsCredentialAndFieldErrors()
+    {
+        await this.ReadyAsync();
+        this.host.Server.AddAccount("player1", "secret-1");
+        var request = new PasswordChangeRequest("player1", "wrong", "secret-2");
+        using var wrong = await this.host.Client.PostAsJsonAsync(GatewayRoutes.Password, request, ContractJson.Options);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        Assert.Equal("invalid_credentials", (await TestData.ReadErrorAsync(wrong)).Code);
+        using var invalid = await this.host.Client.PostAsJsonAsync(GatewayRoutes.Password,
+            request with { OldPassword = "secret-1", NewPassword = "short" }, ContractJson.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var error = await TestData.ReadErrorAsync(invalid);
+        Assert.Equal("invalid_request", error.Code);
+        Assert.Contains("newPassword", error.FieldErrors!.Keys);
+    }
+
+    [Fact]
     public async Task LoginIsForwardedAsIs()
     {
         await this.ReadyAsync();
@@ -138,6 +193,7 @@ public sealed class ForwardingTests : IAsyncLifetime
     [Theory]
     [InlineData(GatewayRoutes.Register)]
     [InlineData(GatewayRoutes.Login)]
+    [InlineData(GatewayRoutes.Password)]
     public async Task MaintenanceRejectsWithoutForwarding(string route)
     {
         await this.ReadyAsync();
@@ -148,6 +204,7 @@ public sealed class ForwardingTests : IAsyncLifetime
 
     [Theory]
     [InlineData(GatewayRoutes.Register, MockGameServerMode.Down)]
+    [InlineData(GatewayRoutes.Password, MockGameServerMode.Down)]
     [InlineData(GatewayRoutes.Login, MockGameServerMode.Down)]
     [InlineData(GatewayRoutes.Login, MockGameServerMode.Unauthorized)]
     [InlineData(GatewayRoutes.Login, MockGameServerMode.Invalid)]
@@ -163,6 +220,7 @@ public sealed class ForwardingTests : IAsyncLifetime
     [Theory]
     [InlineData(GatewayRoutes.Register)]
     [InlineData(GatewayRoutes.Login)]
+    [InlineData(GatewayRoutes.Password)]
     public async Task UnboundRejectsWithServerUnavailable(string route)
     {
         await this.AssertRejectedAsync(route, ApiErrorCodes.ServerUnavailable);
@@ -171,6 +229,7 @@ public sealed class ForwardingTests : IAsyncLifetime
     [Theory]
     [InlineData(GatewayRoutes.Register)]
     [InlineData(GatewayRoutes.Login)]
+    [InlineData(GatewayRoutes.Password)]
     public async Task PvfMismatchRejectsWithoutForwarding(string route)
     {
         this.host.Get<ContentVersionService>().Add(TestData.ContentManifest("1.0", TestData.OtherPvf), "");
@@ -189,6 +248,25 @@ public sealed class ForwardingTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal(ApiErrorCodes.ServerUnavailable, (await TestData.ReadErrorAsync(response)).Code);
+    }
+
+    [Fact]
+    public async Task PasswordChangeAcceptsEscapedCredentialsUpToTheGateLimit()
+    {
+        await this.ReadyAsync();
+        var player = new string('<', 256);
+        var password = string.Concat(Enumerable.Repeat("😀", 128));
+        this.host.Server.AddAccount(player, password);
+        var change = new PasswordChangeRequest(player, password, password);
+        var json = System.Text.Json.JsonSerializer.Serialize(change, ContractJson.Options);
+        Assert.True(Encoding.UTF8.GetByteCount(json) > 4096);
+        using var valid = await this.host.Client.PostAsJsonAsync(GatewayRoutes.Password, change, ContractJson.Options);
+        Assert.Equal(HttpStatusCode.NoContent, valid.StatusCode);
+
+        using var tooLarge = await this.host.Client.PostAsJsonAsync(GatewayRoutes.Password,
+            change with { NewPassword = new string('x', 8193) }, ContractJson.Options);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooLarge.StatusCode);
+        Assert.Single(this.host.Server.Requests);
     }
 
     [Fact]

@@ -156,6 +156,9 @@ public static class PreviewServices
         public Task<GatewayResult<string>> GetLauncherManifestJsonAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new GatewayResult<string>(null, ApiErrorCodes.NoVersion, "预览模式没有启动器配置。"));
 
+        public Task<GatewayResult<PasswordChanged>> ChangePasswordAsync(PasswordChangeRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new GatewayResult<PasswordChanged>(new PasswordChanged()));
+
         public async Task<GatewayResult<RegisterResponse>> RegisterAsync(string loginId, string password, CancellationToken cancellationToken)
         {
             await Task.Delay(500, cancellationToken);
@@ -475,7 +478,7 @@ public static class PreviewServices
     {
         private LauncherPreferences saved = LauncherPreferences.Empty;
 
-        public ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken) => ValueTask.FromResult(this.saved);
+        public ValueTask<LauncherPreferences> LoadAsync(CancellationToken cancellationToken, bool ignoreReadErrors = true) => ValueTask.FromResult(this.saved);
 
         public ValueTask SaveAsync(LauncherPreferences preferences, CancellationToken cancellationToken)
         {

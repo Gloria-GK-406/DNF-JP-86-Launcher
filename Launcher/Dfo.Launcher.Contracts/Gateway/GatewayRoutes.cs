@@ -24,6 +24,7 @@ public static class GatewayRoutes
     public const string LauncherDownload = Prefix + "launcher/download";
 
     public const string Register = Prefix + "register";
+    public const string Password = Prefix + "password";
     public const string Login = Prefix + "login";
 
     public static string ChangelogPage(int page, int pageSize) =>
